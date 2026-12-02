@@ -54,11 +54,11 @@ struct OnboardingView: View {
                 .foregroundStyle(.white)
                 .padding(26)
                 .background(
-                    LinearGradient(colors: [Color(red: 0.98, green: 0.36, blue: 0.45), Color(red: 0.98, green: 0.14, blue: 0.23)],
+                    LinearGradient(colors: [Color(red: 0.29, green: 0.62, blue: 0.72), Color(red: 0.10, green: 0.34, blue: 0.42)],
                                    startPoint: .top, endPoint: .bottom),
                     in: .rect(cornerRadius: 34, style: .continuous)
                 )
-                .shadow(color: .red.opacity(0.35), radius: 24, y: 10)
+                .shadow(color: Color(red: 0.29, green: 0.62, blue: 0.72).opacity(0.35), radius: 24, y: 10)
                 .accessibilityHidden(true)
             Text("Millions of songs, played properly")
                 .font(.largeTitle.weight(.bold))

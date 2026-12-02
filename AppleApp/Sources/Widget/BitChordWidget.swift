@@ -120,7 +120,7 @@ struct MediaWidgetView: View {
             VStack(spacing: 6) {
                 Image(systemName: "music.note")
                     .foregroundStyle(.secondary)
-                Text("BitChord")
+                Text("Arise")
                     .font(.callout.weight(.semibold))
             }
         }

@@ -191,7 +191,7 @@ struct RootView: View {
             RenamePlaylistAlert()
         }
         #if os(iOS)
-        .alert("A BitChord update is available", isPresented: Binding(
+        .alert("An Arise update is available", isPresented: Binding(
             get: { updateChecker.available != nil },
             set: { if !$0 { updateChecker.dismiss() } }
         )) {
@@ -201,7 +201,7 @@ struct RootView: View {
             }
             Button("Later", role: .cancel) { updateChecker.dismiss() }
         } message: {
-            Text("BitChord \(updateChecker.available?.identity.label ?? "") is available. Update using the same method you used to install BitChord. View Update shows what changed since your version.")
+            Text("Arise \(updateChecker.available?.identity.label ?? "") is available. Update using the same method you used to install Arise. View Update shows what changed since your version.")
         }
         .sheet(item: $updateDetails) { release in UpdateSheet(release: release) }
         #endif
@@ -310,6 +310,7 @@ struct RootView: View {
         // Keep every tab and its navigation/scroll state mounted while Settings
         // covers it. Replacing tabShell recreates the feeds when returning.
         ZStack {
+            AriseBackground()
             tabShell
                 .opacity(appModel.settingsPresented ? 0 : 1)
                 .allowsHitTesting(!appModel.settingsPresented)
@@ -327,6 +328,7 @@ struct RootView: View {
                 }
             }
         }
+        .tint(Theme.accent)
     }
 
     private func loadSidebarPlaylists() async {
@@ -546,7 +548,7 @@ struct RootView: View {
             }
         }
         .listStyle(.sidebar)
-        .navigationTitle("BitChord")
+        .navigationTitle("Arise")
     }
 
     private func sideRow(_ side: MacSide, _ title: LocalizedStringKey, _ icon: String) -> some View {

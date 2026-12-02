@@ -69,6 +69,34 @@ enum Theme {
     }
 }
 
+/// The Arise backdrop: the deep teal-to-navy wash the Android build wears,
+/// with the same soft light from the top-left corner. Drawn once behind the
+/// tab shell so the system glass picks it up instead of a flat system fill.
+struct AriseBackground: View {
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color(red: 0.063, green: 0.110, blue: 0.129),
+                    Color(red: 0.024, green: 0.051, blue: 0.067)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            RadialGradient(
+                colors: [
+                    Color(red: 0.235, green: 0.545, blue: 0.655).opacity(0.32),
+                    .clear
+                ],
+                center: UnitPoint(x: 0.12, y: 0.05),
+                startRadius: 0,
+                endRadius: 520
+            )
+        }
+        .ignoresSafeArea()
+    }
+}
+
 /// Animation helpers that respect Reduce Motion.
 ///
 /// The rule: with Reduce Motion on, an animation becomes either nothing or a

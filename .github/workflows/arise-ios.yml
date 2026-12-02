@@ -1,0 +1,79 @@
+name: Arise iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build (must match AppleApp/project.yml MARKETING_VERSION)'
+        required: true
+        default: '1.0.8'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arise-ios
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Select Xcode 27
+        run: |
+          xcode="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)"
+          if [[ -z "$xcode" ]]; then xcode="$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -1)"; fi
+          [[ -n "$xcode" ]] || { echo "::error::This runner image has no Xcode 27"; ls -d /Applications/Xcode*.app; exit 1; }
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: gradle
+
+      - name: Install Rust targets and tools
+        run: |
+          rustup target add aarch64-apple-darwin aarch64-apple-ios
+          brew install xcodegen
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.konan
+            ~/.cargo/registry
+            ~/.cargo/git
+            native-core/target
+          key: arise-${{ runner.os }}-${{ hashFiles('native-core/Cargo.lock', '*.gradle.kts', 'shared/*.gradle.kts', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: arise-${{ runner.os }}-
+
+      - name: Build native core
+        run: NATIVE_TARGETS="aarch64-apple-darwin aarch64-apple-ios" scripts/build-native-core.sh
+
+      - name: Build shared Kotlin framework
+        run: CONFIG=release scripts/build-shared-framework.sh
+
+      - name: Generate the Xcode project
+        run: cd AppleApp && xcodegen generate --spec project.yml
+
+      - name: Package the unsigned IPA
+        run: |
+          scripts/package-ios-ipa.sh "$VERSION" --output-dir build/release --overwrite
+          src="$(ls build/release/BitChord-$VERSION-build*-ios-unsigned.ipa | head -1)"
+          mv "$src" "build/release/Arise-$VERSION-ios-unsigned.ipa"
+          ls -lh build/release/
+
+      - name: Upload the IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arise-${{ env.VERSION }}-unsigned-ipa
+          path: build/release/Arise-*.ipa
+          retention-days: 30
