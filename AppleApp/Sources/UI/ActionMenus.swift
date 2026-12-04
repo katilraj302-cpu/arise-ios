@@ -28,13 +28,10 @@ struct SongActionButtons: View {
         }
         Button("Start Radio") { controller.playRadio(entry) }
         Button {
-            Haptics.play(controller.automixEnabled ? .toggleOff : .toggleOn)
-            let wasOn = controller.automixEnabled
+            Haptics.play(.toggleOn)
             controller.setAutomixEnabled(true)
-            if controller.current?.id != entry.id {
-                controller.play([entry], at: 0)
-            }
-            toast.show(wasOn ? "AI Mix is already on" : "AI Mix on — tracks blend seamlessly", kind: .success)
+            controller.playRadio(entry)
+            toast.show("AI Mix started — blending from \(entry.title)", kind: .success)
         } label: {
             Label("AI Mix (beta)", systemImage: "record.circle")
         }

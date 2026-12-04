@@ -33,10 +33,10 @@ extension SettingsView {
                 }
             }
         }
-        rows.row("Automix", "blend", "transition", "beat", "model", "timing", "crossfade", "overheating", "lag") {
+        rows.row("AI Mix", "automix", "blend", "transition", "beat", "model", "timing", "crossfade", "overheating", "lag") {
             SettingsToggleLine(
                 glyph: .automix,
-                title: "Automix [Beta]",
+                title: "AI Mix [Beta]",
                 subtitle: automixSubtitle,
                 isOn: $automix
             )
