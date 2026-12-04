@@ -48,7 +48,7 @@ enum AudioSessionManager {
             + "policy=\(session.routeSharingPolicy.rawValue) "
             + "active=\(isActive) otherAudio=\(session.isOtherAudioPlaying)"
         PlaybackDebugLog.shared.record(message)
-        NSLog("[BitChord] %@", message)
+        NSLog("[Arise] %@", message)
         #endif
     }
 
@@ -160,7 +160,7 @@ enum AudioSessionManager {
         // counters cannot show: the output ring can be full and the callback
         // punctual while the system takes the audio away underneath both.
         let output = session.currentRoute.outputs.first
-        NSLog("[BitChord] audio session %@",
+        NSLog("[Arise] audio session %@",
               "category=\(session.category.rawValue) mode=\(session.mode.rawValue) "
               + "options=\(session.categoryOptions.rawValue) volume=\(session.outputVolume) "
               + "policy=\(session.routeSharingPolicy.rawValue) "
@@ -233,12 +233,12 @@ enum AudioSessionManager {
             else { return }
             switch reason {
             case .oldDeviceUnavailable:
-                NSLog("[BitChord] audio route device unavailable (e.g. headphones unplugged)")
+                NSLog("[Arise] audio route device unavailable (e.g. headphones unplugged)")
                 onOldDeviceUnavailable?()
                 handler()
             case .newDeviceAvailable,
                  .routeConfigurationChange, .categoryChange, .override:
-                NSLog("[BitChord] audio route changed (reason %d)", raw)
+                NSLog("[Arise] audio route changed (reason %d)", raw)
                 handler()
             default:
                 break

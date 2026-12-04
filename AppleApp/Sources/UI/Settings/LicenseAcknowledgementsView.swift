@@ -5,15 +5,15 @@ import SwiftUI
 struct LicenseAcknowledgementsView: View {
     private let acknowledgements: [Acknowledgement] = [
         .init(
-            name: "BitChord and InnerTubeX",
-            detail: "The Apple port is derived from BitChord by Kushagra Singh. YouTube Music extraction uses the vendored InnerTubeX client and its QuackJS interpreter.",
+            name: "Arise and InnerTubeX",
+            detail: "Arise is derived from the BitChord project by Kushagra Singh. YouTube Music extraction uses the vendored InnerTubeX client and its QuackJS interpreter.",
             license: "GPL-3.0",
             file: "GPL-3.0.txt",
             url: "https://github.com/bagumamartin/BitChord/blob/main/LICENSE"
         ),
         .init(
             name: "Orchard analyzer code",
-            detail: "Selected tempo and audio-analysis files are ported from Orchard by SFG545 through BitChord's Android implementation.",
+            detail: "Selected tempo and audio-analysis files are ported from Orchard by SFG545 through the BitChord project's Android implementation.",
             license: "AGPL-3.0-or-later",
             file: "AGPL-3.0.txt",
             url: "https://github.com/bagumamartin/BitChord/blob/main/LICENSES/AGPL-3.0.txt"

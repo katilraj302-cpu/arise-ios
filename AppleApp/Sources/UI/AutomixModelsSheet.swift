@@ -460,7 +460,7 @@ struct AutomixModelsSheet: View {
                                     .font(.title2.weight(.bold))
                                     .multilineTextAlignment(.center)
 
-                                Text("BitChord analyzes your tracks on-device to match beats, time crossfades, and prevent vocal clashes between songs.")
+                                Text("Arise analyzes your tracks on-device to match beats, time crossfades, and prevent vocal clashes between songs.")
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center)
@@ -680,7 +680,7 @@ struct AutomixModelsPage: View {
             } header: {
                 Text("Models")
             } footer: {
-                Text("Downloaded once and kept in BitChord's storage. Removing a model takes effect immediately: Automix falls back to tempo analysis without the beat model, and stops watching for vocal clashes without the vocal one.")
+                Text("Downloaded once and kept in Arise's storage. Removing a model takes effect immediately: Automix falls back to tempo analysis without the beat model, and stops watching for vocal clashes without the vocal one.")
             }
             Section {
                 if store.totalBytesOnDisk > 0 {

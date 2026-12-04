@@ -876,7 +876,7 @@ final class ListeningStore {
         #endif
         let root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
-        return root.appendingPathComponent("BitChord/listening", isDirectory: true)
+        return root.appendingPathComponent("Arise/listening", isDirectory: true)
     }
 
     nonisolated static func monthKey(_ date: Date = Date()) -> String {

@@ -26,7 +26,7 @@ enum AutomixOverlayCache {
 
     private static var directory: URL? {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
-            .appendingPathComponent("BitChord", isDirectory: true)
+            .appendingPathComponent("Arise", isDirectory: true)
             .appendingPathComponent(folderName, isDirectory: true)
     }
 
@@ -55,7 +55,7 @@ enum AutomixOverlayCache {
                 systemVersion: ProcessInfo.processInfo.operatingSystemVersionString, overlay: CodableOverlay(overlay, rhythmAnalysed: rhythmAnalysed)))
             try data.write(to: url, options: .atomic)
         } catch {
-            NSLog("[BitChord] overlay cache write failed: %@", String(describing: error))
+            NSLog("[Arise] overlay cache write failed: %@", String(describing: error))
         }
     }
 

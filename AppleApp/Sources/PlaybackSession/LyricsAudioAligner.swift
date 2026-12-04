@@ -146,7 +146,7 @@ enum LyricsAudioAligner {
               recognizer.isAvailable,
               recognizer.supportsOnDeviceRecognition
         else {
-            NSLog("[BitChord] local lyric alignment unavailable for this language/device")
+            NSLog("[Arise] local lyric alignment unavailable for this language/device")
             return false
         }
 
@@ -214,7 +214,7 @@ enum LyricsAudioAligner {
                 } catch is CancellationError {
                     return alignedAtLeastOneLine
                 } catch {
-                    NSLog("[BitChord] local lyric recognition chunk at %.1fs failed: %@",
+                    NSLog("[Arise] local lyric recognition chunk at %.1fs failed: %@",
                           startSeconds, String(describing: error))
                 }
             }

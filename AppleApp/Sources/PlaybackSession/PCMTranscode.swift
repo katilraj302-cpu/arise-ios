@@ -35,7 +35,7 @@ enum PCMTranscode {
             .appendingPathComponent("bitchord-analysis-\(UUID().uuidString).wav")
         guard writer(path, url) else {
             try? FileManager.default.removeItem(at: url)
-            NSLog("[BitChord] analysis transcode failed for %@", path)
+            NSLog("[Arise] analysis transcode failed for %@", path)
             return nil
         }
         return url

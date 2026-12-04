@@ -20,7 +20,7 @@ enum ReleaseHistory {
     static func entries(after installed: String, through: String) async -> [ReleaseNotesEntry]? {
         var request = URLRequest(url: listURL, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 20)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("BitChord Apple updater", forHTTPHeaderField: "User-Agent")
+        request.setValue("Arise Apple updater", forHTTPHeaderField: "User-Agent")
         guard let (data, response) = try? await URLSession.shared.data(for: request),
               let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
               let payloads = try? JSONDecoder().decode([GitHubReleasePayload].self, from: data) else { return nil }
@@ -99,9 +99,9 @@ struct ReleaseNotesSections: View {
                 Link("Release page", destination: entry.url).font(.footnote)
             } header: {
                 if let date = entry.publishedAt {
-                    Text("BitChord \(entry.version) · \(date.formatted(date: .abbreviated, time: .omitted))")
+                    Text("Arise \(entry.version) · \(date.formatted(date: .abbreviated, time: .omitted))")
                 } else {
-                    Text("BitChord \(entry.version)")
+                    Text("Arise \(entry.version)")
                 }
             }
         }
@@ -110,7 +110,7 @@ struct ReleaseNotesSections: View {
 
 /// Renders the Markdown the release notes are written in: headings, bullets,
 /// paragraphs, and inline bold, italics, code and links. The leading
-/// "# BitChord x.y.z" title is dropped because the section header names the
+/// "# Arise x.y.z" title is dropped because the section header names the
 /// release, and image lines are skipped.
 struct ReleaseNotesView: View {
     let markdown: String

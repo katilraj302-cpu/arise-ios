@@ -350,7 +350,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         foreground: { UIApplication.shared.applicationState != .background },
         log: { message in
             PlaybackDebugLog.shared.record(message)
-            NSLog("[BitChord] %@", message)
+            NSLog("[Arise] %@", message)
         }
     )
 
@@ -442,7 +442,7 @@ private final class ModernNowPlaying: MediaSessionRepresentable {
         let message = "Now Playing \(event) session=\(id) content=\(contentID ?? "none") "
             + "rate=\(rate) preparing=\(preparing) appState=\(UIApplication.shared.applicationState.rawValue)"
         PlaybackDebugLog.shared.record(message)
-        NSLog("[BitChord] %@", message)
+        NSLog("[Arise] %@", message)
     }
 
     func prepare(id: String, title: String, artist: String, duration: Double,
@@ -602,7 +602,7 @@ private final class ModernNowPlayingSession: NowPlayingSessionDriver {
                 let message = "Now Playing status session=\(self.session.id) eligible=\(eligible) "
                     + "applicationPrimary=\(applicationPrimary) systemPrimary=\(self.isSystemPrimary)"
                 PlaybackDebugLog.shared.record(message)
-                NSLog("[BitChord] %@", message)
+                NSLog("[Arise] %@", message)
                 // A superseded uncancellable request can steal application
                 // primary from the new session. Recover on that status edge;
                 // system prominence changes alone never trigger takeover.
