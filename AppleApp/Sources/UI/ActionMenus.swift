@@ -27,6 +27,17 @@ struct SongActionButtons: View {
             toast.queueNotice("Added to queue: \(entry.title)")
         }
         Button("Start Radio") { controller.playRadio(entry) }
+        Button {
+            Haptics.play(controller.automixEnabled ? .toggleOff : .toggleOn)
+            let wasOn = controller.automixEnabled
+            controller.setAutomixEnabled(true)
+            if controller.current?.id != entry.id {
+                controller.play([entry], at: 0)
+            }
+            toast.show(wasOn ? "AI Mix is already on" : "AI Mix on — tracks blend seamlessly", kind: .success)
+        } label: {
+            Label("AI Mix (beta)", systemImage: "record.circle")
+        }
         if auth.signedIn, let vid = entry.videoId {
             Divider()
             Button(SongRatingActions.likeTitle(vid)) {
