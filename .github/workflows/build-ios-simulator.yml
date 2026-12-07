@@ -31,6 +31,8 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
             INFOPLIST_KEY_CFBundleDisplayName="Arise" \
+            MARKETING_VERSION=1.0.8 \
+            CURRENT_PROJECT_VERSION=17 \
             | tee build.log | tail -40
 
       - name: Package .app for Appetize (zip, .app at root)
