@@ -33,20 +33,20 @@ jobs:
             INFOPLIST_KEY_CFBundleDisplayName="Arise" \
             | tee build.log | tail -40
 
-      - name: Package .app into .ipa
+      - name: Package .app for Appetize (zip, .app at root)
         run: |
           APP_DIR=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
           echo "App found: $APP_DIR"
-          mkdir -p Payload
-          cp -R "$APP_DIR" Payload/
-          zip -qr Arise-simulator.ipa Payload
-          ls -lh Arise-simulator.ipa
+          APP_NAME=$(basename "$APP_DIR")
+          cd "$(dirname "$APP_DIR")"
+          zip -qry "$GITHUB_WORKSPACE/Arise-simulator.zip" "$APP_NAME"
+          ls -lh "$GITHUB_WORKSPACE/Arise-simulator.zip"
 
-      - name: Upload IPA artifact
+      - name: Upload Appetize zip artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Arise-simulator-ipa
-          path: Arise-simulator.ipa
+          name: Arise-simulator-zip
+          path: Arise-simulator.zip
           if-no-files-found: error
 
       - name: Upload build log on failure
