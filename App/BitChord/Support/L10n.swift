@@ -156,6 +156,8 @@ enum L10n {
     static var autoUnavailableSubtitle: String { tr("auto_unavailable_subtitle") }
     /// Content unavailable
     static var autoUnavailableTitle: String { tr("auto_unavailable_title") }
+    /// AI Mix (beta)
+    static var aiMixBeta: String { tr("ai_mix_beta") }
     /// Automix [BETA]
     static var automix: String { tr("automix") }
     /// Automix · this song: %1$s · next: %2$s

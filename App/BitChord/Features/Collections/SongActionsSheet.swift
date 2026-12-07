@@ -20,6 +20,7 @@ struct SongActionsSheet: View {
     let song: Song
 
     @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings
     @Environment(PlayerController.self) private var player
     @Environment(\.dismiss) private var dismiss
     @State private var pickingSleepTimer = false
@@ -79,6 +80,17 @@ struct SongActionsSheet: View {
         SheetDivider(color: palette.dividerColor)
 
         versionRows(palette: palette)
+
+        // Arise: AI Mix, the automix engine under the name the app gives it everywhere else. One
+        // switch, shared with Settings → AI Mix, so the song menu can turn it on where it matters.
+        SheetActionRow(symbol: "sparkles", label: L10n.aiMixBeta,
+                       value: settings.smartFadeEnabled ? L10n.enabled : L10n.off,
+                       tint: settings.smartFadeEnabled ? palette.accentColor : nil,
+                       accent: palette.accentColor, identifier: "songActions.aiMix") {
+            Haptics.shared.play(settings.smartFadeEnabled ? .toggleOff : .toggleOn)
+            settings.smartFadeEnabled.toggle()
+        }
+        SheetDivider(color: palette.dividerColor, vertical: 6)
 
         if store.service.isSignedIn && !isOffline {
             let status = player.likeStatus(of: song)

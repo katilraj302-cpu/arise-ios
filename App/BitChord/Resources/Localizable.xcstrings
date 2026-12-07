@@ -7793,6 +7793,17 @@
         }
       }
     },
+    "ai_mix_beta" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Mix (beta)"
+          }
+        }
+      }
+    },
     "automix" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7805,7 +7816,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Automix [BETA]"
+            "value" : "AI Mix (beta)"
           }
         },
         "es" : {
