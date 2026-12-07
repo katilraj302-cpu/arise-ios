@@ -1,0 +1,57 @@
+name: build-ios-simulator
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build for iOS Simulator
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace BitChord.xcworkspace \
+            -scheme BitChord \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            INFOPLIST_KEY_CFBundleDisplayName="Arise" \
+            | tee build.log | tail -40
+
+      - name: Package .app into .ipa
+        run: |
+          APP_DIR=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
+          echo "App found: $APP_DIR"
+          mkdir -p Payload
+          cp -R "$APP_DIR" Payload/
+          zip -qr Arise-simulator.ipa Payload
+          ls -lh Arise-simulator.ipa
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arise-simulator-ipa
+          path: Arise-simulator.ipa
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
