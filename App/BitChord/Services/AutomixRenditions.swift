@@ -92,12 +92,12 @@ final class AudioCacheRenditions: AutomixRenditionProvider, @unchecked Sendable 
 
     func renditions(of uri: URL) -> [AutomixRendition] {
         guard let trackID = Self.trackID(of: uri) else { return [] }
-        let (current, stale) = lock.withLock { () -> ([AutomixRendition], Bool) in
-            let snapshot = snapshots[trackID]
-            let stale = snapshot.map { now().timeIntervalSince($0.takenAt) > Self.refreshInterval } ?? true
-            if stale, refreshing.insert(trackID).inserted { return (snapshot?.renditions ?? [], true) }
-            return (snapshot?.renditions ?? [], false)
-        }
+        lock.lock()
+        let snapshot = snapshots[trackID]
+        let isStale = snapshot.map { now().timeIntervalSince($0.takenAt) > Self.refreshInterval } ?? true
+        let stale = isStale && refreshing.insert(trackID).inserted
+        let current = snapshot?.renditions ?? []
+        lock.unlock()
         if stale {
             Task.detached(priority: .utility) { [self] in
                 _ = await refresh(trackID: trackID)
