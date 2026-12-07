@@ -23,7 +23,7 @@ jobs:
           xcodebuild \
             -workspace BitChord.xcworkspace \
             -scheme BitChord \
-            -configuration Release \
+            -configuration Debug \
             -sdk iphonesimulator \
             -derivedDataPath build \
             -destination 'generic/platform=iOS Simulator' \
@@ -35,7 +35,7 @@ jobs:
 
       - name: Package .app for Appetize (zip, .app at root)
         run: |
-          APP_DIR=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
+          APP_DIR=$(find build/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -1)
           echo "App found: $APP_DIR"
           APP_NAME=$(basename "$APP_DIR")
           cd "$(dirname "$APP_DIR")"
