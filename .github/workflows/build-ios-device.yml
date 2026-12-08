@@ -42,17 +42,10 @@ jobs:
           rm -rf Payload && mkdir Payload
           cp -R "$APP_DIR" Payload/
           APP_NAME=$(basename "$APP_DIR")
-          python3 - "$APP_NAME" <<'EOF'
-import plistlib, sys, os
-app = os.path.join("Payload", sys.argv[1])
-p = os.path.join(app, "Info.plist")
-d = plistlib.load(open(p, "rb"))
-d["CFBundleDisplayName"] = "Arise"
-d["CFBundleName"] = "Arise"
-plistlib.dump(d, open(p, "wb"))
-print("plist:", d.get("CFBundleDisplayName"), d.get("CFBundleExecutable"),
-      d.get("CFBundleShortVersionString"), d.get("CFBundleVersion"))
-EOF
+          PLIST="Payload/$APP_NAME/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Arise" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName Arise" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" "$PLIST"
           zip -qry Arise-unsigned.ipa Payload
           ls -lh Arise-unsigned.ipa
 
