@@ -17,12 +17,15 @@ struct SheetActionRow: View {
     var enabled = true
     var identifier: String?
     var trailing: AnyView?
+    /// A drawn glyph in place of the SF Symbol, for the icons neither SF Symbols nor the row's
+    /// tint can give us (the AI Mix headphone-and-record mark).
+    var glyph: AnyView?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
             SheetActionRowLabel(symbol: symbol, label: label, value: value, tint: tint,
-                                accent: accent, enabled: enabled, trailing: trailing)
+                                accent: accent, enabled: enabled, trailing: trailing, glyph: glyph)
         }
         .buttonStyle(SheetRowButtonStyle())
         .disabled(!enabled)
@@ -52,6 +55,56 @@ struct SheetMiniSwitch: View {
     }
 }
 
+/// Dial's AI Mix mark: a headphone band with a vinyl record sitting between its legs. Drawn here
+/// because no SF Symbol pairs the two, and the row's tint has to follow the switch.
+struct SheetAIMixGlyph: View {
+    var body: some View {
+        Canvas { context, size in
+            let width = min(size.width, size.height)
+            let center = CGPoint(x: size.width / 2, y: size.height * 0.60)
+            let band = width * 0.30
+            let line = width * 0.093
+
+            func point(_ degrees: Double) -> CGPoint {
+                let angle = degrees * .pi / 180
+                return CGPoint(x: center.x + band * cos(angle), y: center.y + band * sin(angle))
+            }
+
+            // The band runs over the top, ends just below the record's centre line, then turns
+            // into the two little legs the cups would hang from.
+            let start = 160.0
+            let sweep = 220.0
+            let steps = 48
+            var head = Path()
+            head.move(to: point(start))
+            for index in 1...steps {
+                head.addLine(to: point(start + sweep * Double(index) / Double(steps)))
+            }
+            let leg = width * 0.155
+            for end in [start, start + sweep] {
+                let from = point(end)
+                head.move(to: from)
+                head.addLine(to: CGPoint(x: from.x, y: from.y + leg))
+            }
+            context.stroke(head, with: .foreground,
+                           style: StrokeStyle(lineWidth: line, lineCap: .round, lineJoin: .round))
+
+            // The record, with its hole punched out so the row's own background reads through.
+            let disc = width * 0.235
+            let discCenter = CGPoint(x: center.x, y: center.y + width * 0.045)
+            var record = Path()
+            record.addEllipse(in: CGRect(x: discCenter.x - disc, y: discCenter.y - disc,
+                                         width: disc * 2, height: disc * 2))
+            let hole = width * 0.052
+            record.addEllipse(in: CGRect(x: discCenter.x - hole, y: discCenter.y - hole,
+                                         width: hole * 2, height: hole * 2))
+            context.fill(record, with: .foreground, style: FillStyle(eoFill: true))
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The row's look, shared with rows that aren't plain buttons (the Share link).
 struct SheetActionRowLabel: View {
     let symbol: String
@@ -61,14 +114,21 @@ struct SheetActionRowLabel: View {
     var accent: Color = .accentColor
     var enabled = true
     var trailing: AnyView?
+    var glyph: AnyView?
 
     var body: some View {
         HStack(spacing: 18) {
-            Image(systemName: symbol)
-                .font(.system(size: 19, weight: .regular))
-                .foregroundStyle((tint ?? .primary).opacity(enabled ? 1 : 0.4))
-                .frame(width: 24)
-                .accessibilityHidden(true)
+            Group {
+                if let glyph {
+                    glyph
+                } else {
+                    Image(systemName: symbol)
+                        .font(.system(size: 19, weight: .regular))
+                }
+            }
+            .foregroundStyle((tint ?? .primary).opacity(enabled ? 1 : 0.4))
+            .frame(width: 24, height: 24)
+            .accessibilityHidden(true)
             Text(label)
                 .font(CollectionsType.body)
                 .foregroundStyle(Color.primary.opacity(enabled ? 1 : 0.4))

@@ -209,11 +209,26 @@ final class AutomixTransitionPlanner: TransitionPlanning {
             spec.startTime = max(0, end - overlap)
             spec.overlap = overlap
             if let incoming = windows.incoming {
-                spec.incomingCueTime = incoming.start
+                spec.incomingCueTime = Self.incomingCue(incoming, analysis: next)
                 spec.incomingRate = 1
             }
         }
         return spec
+    }
+
+    /// Where the incoming deck starts inside its own sample.
+    ///
+    /// Dial cues the next track a little way in — on the first downbeat the analysis knows — so the
+    /// blend lands on a beat and the incoming bar opens at `0:03 / -0:46` rather than at `0:00`,
+    /// exactly as the demo does. The window itself is untouched: it is still the sample that
+    /// track's own clock counts against when it becomes the one playing.
+    static func incomingCue(_ window: AiMixSampleWindow, analysis: TrackAnalysis) -> Double {
+        let ceiling = min(window.start + 4, window.end - 2)
+        var earliest: Double?
+        for beat in analysis.downbeats where beat.isFinite && beat >= window.start + 0.2 && beat <= ceiling {
+            if earliest == nil || beat < earliest! { earliest = beat }
+        }
+        return earliest ?? window.start
     }
 
     /// The engine's spec for an Automix plan, or nil for "no transition here" (blocked: a speech or

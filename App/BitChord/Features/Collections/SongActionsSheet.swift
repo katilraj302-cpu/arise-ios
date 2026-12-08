@@ -88,7 +88,8 @@ struct SongActionsSheet: View {
                        tint: settings.smartFadeEnabled ? palette.accentColor : nil,
                        accent: palette.accentColor, identifier: "songActions.aiMix",
                        trailing: AnyView(SheetMiniSwitch(isOn: settings.smartFadeEnabled,
-                                                         accent: palette.accentColor))) {
+                                                         accent: palette.accentColor)),
+                       glyph: AnyView(SheetAIMixGlyph())) {
             Haptics.shared.play(settings.smartFadeEnabled ? .toggleOff : .toggleOn)
             settings.smartFadeEnabled.toggle()
             player.notice = QueueNotice(
