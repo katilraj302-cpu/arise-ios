@@ -83,11 +83,12 @@ struct SongActionsSheet: View {
 
         // Arise: AI Mix, the automix engine under the name the app gives it everywhere else. One
         // switch, shared with Settings → AI Mix, so the song menu can turn it on where it matters.
-        // Dial's row: the record glyph, "(enabled)" once it is on, and a toast either way.
+        // Dial's row: the record glyph, a small switch on the right, and a toast either way.
         SheetActionRow(symbol: "record.circle", label: L10n.aiMixBeta,
-                       value: settings.smartFadeEnabled ? L10n.aiMixEnabled : nil,
                        tint: settings.smartFadeEnabled ? palette.accentColor : nil,
-                       accent: palette.accentColor, identifier: "songActions.aiMix") {
+                       accent: palette.accentColor, identifier: "songActions.aiMix",
+                       trailing: AnyView(SheetMiniSwitch(isOn: settings.smartFadeEnabled,
+                                                         accent: palette.accentColor))) {
             Haptics.shared.play(settings.smartFadeEnabled ? .toggleOff : .toggleOn)
             settings.smartFadeEnabled.toggle()
             player.notice = QueueNotice(

@@ -16,15 +16,39 @@ struct SheetActionRow: View {
     var accent: Color = .accentColor
     var enabled = true
     var identifier: String?
+    var trailing: AnyView?
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            SheetActionRowLabel(symbol: symbol, label: label, value: value, tint: tint, accent: accent, enabled: enabled)
+            SheetActionRowLabel(symbol: symbol, label: label, value: value, tint: tint,
+                                accent: accent, enabled: enabled, trailing: trailing)
         }
         .buttonStyle(SheetRowButtonStyle())
         .disabled(!enabled)
         .accessibilityIdentifier(identifier ?? "")
+    }
+}
+
+/// The little switch Dial puts at the end of its AI Mix row: Material's switch shrunk to menu
+/// scale, a capsule with a knob that slides over when the setting is on.
+struct SheetMiniSwitch: View {
+    let isOn: Bool
+    var accent: Color = .accentColor
+
+    var body: some View {
+        Capsule()
+            .fill(isOn ? accent : Color.primary.opacity(0.16))
+            .frame(width: 40, height: 24)
+            .overlay(alignment: isOn ? .trailing : .leading) {
+                Circle()
+                    .fill(isOn ? Color.white : Color.primary.opacity(0.55))
+                    .frame(width: 18, height: 18)
+                    .padding(.horizontal, 3)
+                    .shadow(color: .black.opacity(0.18), radius: 1, y: 0.5)
+            }
+            .animation(.spring(response: 0.26, dampingFraction: 0.82), value: isOn)
+            .accessibilityHidden(true)
     }
 }
 
