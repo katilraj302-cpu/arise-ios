@@ -167,6 +167,24 @@ final class AutomixPlannerWiringTests: XCTestCase {
         XCTAssertNil(planner.aiMixJump(for: song, length: 200, position: 60), "already past the hook: leave it")
     }
 
+    func testAnUnmeasuredTrackStillPlaysOneSampleAndMixesOut() {
+        // Nothing measured yet: the whole-file pass may lag the playback or never land. AI Mix keeps
+        // its promise anyway — it opens past the intro and mixes out one sample later.
+        let analyzer = RecordedAnalyses()
+        let planner = AutomixTransitionPlanner(aiMixSamplesEnabled: { true }) { analyzer }
+        let first = Song(videoId: "unmeasured01", title: "One", artist: "A")
+        let second = Song(videoId: "unmeasured02", title: "Two", artist: "B")
+
+        let start = planner.aiMixSampleStart(for: first.videoId, length: 210)
+        XCTAssertEqual(start ?? -1, 31.5, accuracy: 0.01, "past the intro, not the first frame")
+
+        let spec = planner.transitionSpec(for: context(
+            outgoing: first, incoming: second, position: 40, duration: 210, incomingDuration: 200
+        ))
+        XCTAssertNotNil(spec, "AI Mix still plans a mix-out without any analysis")
+        XCTAssertEqual(spec?.startTime ?? -1, 75.5, accuracy: 0.01, "the sample ends at 1:21.5, six seconds of fade")
+    }
+
     func testPrepareMeasuresThePlayingTrackAndStopsOncePlaced() {
         // A single-row queue: nothing follows, so only ``prepareAiMix`` can start the analysis.
         let analyzer = RecordedAnalyses()

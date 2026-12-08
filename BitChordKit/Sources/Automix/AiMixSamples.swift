@@ -79,6 +79,34 @@ public enum AiMixSamples {
         return AiMixSampleWindow(start: snapped, end: snapped + sampleLength)
     }
 
+    /// How far into an unmeasured track the provisional sample opens: past the intro, where most
+    /// songs have arrived at the body, without guessing at a hook the analysis does not have.
+    static let provisionalStartFraction: Double = 0.15
+    /// Floor for the same, so a short track does not open in its first bar.
+    static let provisionalMinimumStartSeconds: Double = 8
+
+    /// A sample window for a track the analysis cannot place yet.
+    ///
+    /// ``window(for:length:)`` needs a measured hook, and on a streamed track that measurement can
+    /// lag the playback by minutes or never land at all — the whole-file pass waits for a complete
+    /// cached copy. With nothing but that, switching AI Mix on did nothing a listener could hear,
+    /// which is exactly the complaint it earned. This gives the feature a promise it can keep
+    /// immediately: skip the opening and play one fifty-second sample, then mix out. The measured
+    /// window replaces it the moment it exists, and a track that really cannot be measured still
+    /// behaves like AI Mix rather than like a plain player.
+    public static func provisionalWindow(
+        length: Double,
+        sampleLength: Double = defaultLengthSeconds
+    ) -> AiMixSampleWindow? {
+        guard length.isFinite, length >= minimumTrackSeconds else { return nil }
+        let latestStart = length - sampleLength - tailClearanceSeconds
+        guard latestStart > 0 else { return nil }
+        let opening = max(provisionalMinimumStartSeconds, length * provisionalStartFraction)
+        let start = min(opening, latestStart)
+        guard start > 0 else { return nil }
+        return AiMixSampleWindow(start: start, end: start + sampleLength)
+    }
+
     // MARK: - Hook selection
 
     /// The earliest analyzed entry point that fits a full sample, else the loudest sustained window,

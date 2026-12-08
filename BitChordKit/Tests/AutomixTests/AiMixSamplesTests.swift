@@ -58,4 +58,29 @@ final class AiMixSamplesTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(window.start, 0)
         XCTAssertLessThanOrEqual(window.end, 208)
     }
+
+    // MARK: - The provisional window
+
+    func testAnUnmeasuredTrackStillGetsAFiftySecondSample() throws {
+        // The measured window is not there yet (or never will be: the whole-file pass waits for a
+        // complete cached copy). AI Mix must still keep its promise, so it skips the opening and
+        // runs one sample rather than playing the song from its first frame.
+        let window = try XCTUnwrap(AiMixSamples.provisionalWindow(length: 210))
+        XCTAssertEqual(window.duration, 50, accuracy: 0.001)
+        XCTAssertGreaterThan(window.start, 8, "past the intro")
+        XCTAssertLessThan(window.start, 60, "not somewhere near the end")
+        XCTAssertLessThanOrEqual(window.end, 208)
+    }
+
+    func testTheProvisionalSampleNeverRunsPastTheTrack() throws {
+        // A track only just long enough: the start is pulled back so the sample still fits.
+        let window = try XCTUnwrap(AiMixSamples.provisionalWindow(length: 80))
+        XCTAssertGreaterThanOrEqual(window.start, 0)
+        XCTAssertLessThanOrEqual(window.end, 78)
+        XCTAssertEqual(window.duration, 50, accuracy: 0.001)
+    }
+
+    func testAShortTrackHasNoProvisionalWindow() {
+        XCTAssertNil(AiMixSamples.provisionalWindow(length: 60))
+    }
 }
