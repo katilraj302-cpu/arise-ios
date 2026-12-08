@@ -1,0 +1,6 @@
+{
+  "version": "1.0.9",
+  "build": 18,
+  "notes": "Arise now checks for a new build on its own and hands the install to SideStore. Everything you already use is unchanged: AI Mix, the sample clock bar (0:00 to -0:49), the Mixing badge and the downbeat cue for the next song.",
+  "url": "https://github.com/katilraj302-cpu/arise-ios/releases/tag/v1.0.9"
+}

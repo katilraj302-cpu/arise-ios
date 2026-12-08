@@ -30,6 +30,9 @@ struct RootView: View {
 struct AppShell: View {
     let model: AppModel
     @Environment(\.scenePhase) private var scenePhase
+    // Sideloaded builds have no App Store behind them; the checker is the only way a new build is
+    // ever announced.
+    @StateObject private var updates = UpdateChecker.shared
 
     var body: some View {
         RootTabView()
@@ -53,6 +56,14 @@ struct AppShell: View {
             .onChange(of: scenePhase) { _, phase in
                 model.scenePhaseChanged(phase)
             }
+            .onChange(of: scenePhase) { _, phase in
+                guard phase == .active else { return }
+                Task { await updates.checkIfDue() }
+            }
+            .sheet(item: $updates.available) { update in
+                UpdateSheet(update: update) { updates.skip(update) }
+            }
             .task { model.start() }
+            .task { await updates.checkIfDue() }
     }
 }

@@ -36,6 +36,10 @@ struct SettingsScreen: View {
     @State private var exportStatus: String?
     @State private var importStatus: String?
     @State private var confirmImport = false
+    // The updates row reports its own last result: a check that finds nothing must say so, since
+    // there is no sheet to open.
+    @State private var updateStatus: String?
+    @State private var checkingUpdate = false
     @State private var exportDocument: SettingsBackupDocument?
     @State private var exportMonths = 0
     @State private var showExporter = false
@@ -404,6 +408,34 @@ struct SettingsScreen: View {
             .buttonStyle(SettingsRowButtonStyle())
         case .appIcon:
             AppIconPickerRow()
+        case .appUpdates:
+            // The version is on the row so a support message can quote it without hunting.
+            SettingsRow(
+                symbol: "arrow.triangle.2.circlepath",
+                title: "App updates",
+                subtitle: updateStatus
+                    ?? "Version \(UpdateChecker.shared.currentVersion) (\(UpdateChecker.shared.currentBuild))",
+                value: checkingUpdate ? "Checking…" : nil
+            ) {
+                guard !checkingUpdate else { return }
+                checkingUpdate = true
+                updateStatus = nil
+                Task { await runUpdateCheck() }
+            }
+        }
+    }
+
+    /// A manual check: the result lands on the row when there is no newer build to show a sheet for.
+    @MainActor
+    private func runUpdateCheck() async {
+        await UpdateChecker.shared.check()
+        checkingUpdate = false
+        if UpdateChecker.shared.available != nil {
+            updateStatus = "Update available"
+        } else if UpdateChecker.shared.failed {
+            updateStatus = "Couldn't check — check the connection"
+        } else {
+            updateStatus = "You're on the latest version"
         }
     }
 
