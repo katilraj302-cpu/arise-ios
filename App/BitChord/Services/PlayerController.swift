@@ -1,5 +1,6 @@
 import AudioCache
 import AudioDSP
+import Automix
 import BitChordCore
 import Foundation
 import Observation
@@ -89,7 +90,18 @@ final class PlayerController {
         didSet { qualityUpgrades?.player = self }
     }
     /// Automix's planner, for its analysis readout (``automixPair``).
-    @ObservationIgnored weak var automix: AutomixTransitionPlanner?
+    @ObservationIgnored weak var automix: AutomixTransitionPlanner? {
+        didSet {
+            // AI Mix can only place a track's hook once its analysis lands. A track that opened
+            // before then started on its first frame; this moves it onto the sample.
+            automix?.onSampleWindow = { [weak self] videoId, window in
+                self?.aiMixWindowKnown(videoId, window)
+            }
+        }
+    }
+
+    /// The track AI Mix has already moved onto its hook, so a repeat announcement cannot seek twice.
+    @ObservationIgnored private var aiMixSeekedTrackID: String?
     /// Listen Together's say over play and pause (``ListenTogetherSession``): true means the party
     /// handled the press (a locked listener's own pause, or a play held for the party's start).
     @ObservationIgnored var partyTransport: (@MainActor (_ playing: Bool) async -> Bool)?
@@ -877,7 +889,10 @@ final class PlayerController {
             if playWhenReady == true { engine.play() }
             return
         }
-        if engineBase != itemID { currentStream = nil }
+        if engineBase != itemID {
+            currentStream = nil
+            aiMixSeekedTrackID = nil
+        }
         let start = TimeInterval(max(change.startPositionMs, 0)) / 1_000
         let play = change.reason == .restored ? false : playWhenReady
         // AI Mix: a fresh open (not a restored playhead) starts on the track's hook sample.
@@ -892,6 +907,18 @@ final class PlayerController {
         guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty else { return 0 }
         let length = song.durationMillis > 0 ? Double(song.durationMillis) / 1_000 : 0
         return automix?.aiMixSampleStart(for: song.videoId, length: length) ?? 0
+    }
+
+    /// AI Mix's window landed after the track had already opened: move onto the hook now, while the
+    /// listener is still in the intro. Once per track, and only when there is a real stretch of the
+    /// sample left to play.
+    private func aiMixWindowKnown(_ videoId: String, _ window: AiMixSampleWindow) {
+        guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty else { return }
+        guard currentSong?.videoId == videoId, aiMixSeekedTrackID != videoId else { return }
+        let position = engine.position
+        guard position < 12, window.start > position + 3 else { return }
+        aiMixSeekedTrackID = videoId
+        engine.seek(to: window.start)
     }
 
     private func bindQueue() {

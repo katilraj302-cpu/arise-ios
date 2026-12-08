@@ -85,6 +85,13 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)?.start
     }
 
+    /// Announced once per track, the first time AI Mix can place a window for the outgoing side.
+    ///
+    /// A track that started before its analysis landed opened on its first frame; the controller
+    /// listens here so it can move the listener onto the hook instead.
+    @ObservationIgnored var onSampleWindow: (@MainActor (String, AiMixSampleWindow) -> Void)?
+    @ObservationIgnored private var announcedWindowKey: String?
+
     // MARK: TransitionPlanning
 
     func transitionSpec(for context: TransitionContext) -> TransitionSpec? {
@@ -111,6 +118,16 @@ final class AutomixTransitionPlanner: TransitionPlanning {
            let inWindow = AiMixSamples.window(for: next, length: incomingDuration ?? 0),
            context.position < outWindow.end - Self.sampleFallbackLeadSeconds {
             sampleWindows = (outWindow, inWindow)
+        }
+        if let windows = sampleWindows {
+            let key = "\(outgoing.videoId)#\(Int(windows.outgoing.start.rounded()))"
+            if key != announcedWindowKey {
+                announcedWindowKey = key
+                onSampleWindow?(outgoing.videoId, windows.outgoing)
+            }
+        } else if announcedWindowKey?.hasPrefix("\(outgoing.videoId)#") == true {
+            // Forgotten once the window is spent, so a replay announces it again.
+            announcedWindowKey = nil
         }
 
         // With a sample window the outgoing track is treated as ending where the sample does, so the
