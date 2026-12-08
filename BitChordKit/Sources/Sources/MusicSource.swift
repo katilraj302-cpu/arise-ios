@@ -29,7 +29,7 @@ public struct SourceConfig: Codable, Hashable, Sendable, Identifiable {
         self.kind = kind
         self.label = label
         self.baseUrl = baseUrl
-        self.enabled = enabled ?? (kind != .jioSaavn)
+        self.enabled = enabled ?? (kind != .jioSaavn && kind != .monochrome)
     }
 
     /// What the Sources screen and the player show. Never blank.
@@ -151,6 +151,7 @@ extension SourceKind {
         switch self {
         case .addon: return .addon
         case .customModule, .module: return .module
+        case .monochrome: return .monochrome
         case .jioSaavn: return .jioSaavn
         case .youtube: return .youtube
         }

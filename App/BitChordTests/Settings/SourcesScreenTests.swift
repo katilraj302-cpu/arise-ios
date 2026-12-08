@@ -64,7 +64,7 @@ final class SourcesScreenModelTests: XCTestCase {
         let b = SourceConfig(id: "b", kind: .addon, label: "B", baseUrl: "https://b.test")
         let c = SourceConfig(id: "c", kind: .addon, label: "C", baseUrl: "https://c.test")
         let model = SourcesModel(registry: makeSettingsTestRegistry([a, b, c]))
-        XCTAssertEqual(model.fixed.map(\.kind), [.jioSaavn, .youtube])
+        XCTAssertEqual(model.fixed.map(\.kind), [.monochrome, .jioSaavn, .youtube])
         let before = model.addons.map(\.id)
         XCTAssertEqual(Set(before), ["a", "b", "c"])
         // Drag the last addon to the top.

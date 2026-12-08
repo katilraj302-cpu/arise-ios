@@ -146,8 +146,8 @@ final class AudioQualityTests: XCTestCase {
         XCTAssertTrue(SourceKind.addon.isUserAdded)
         XCTAssertTrue(SourceKind.customModule.isUserAdded)
         XCTAssertFalse(SourceKind.jioSaavn.isUserAdded)
-        XCTAssertEqual(SourceKind.allCases.filter(\.canServeLossless), [.addon, .customModule, .module])
-        XCTAssertEqual(SourceKind.allCases.filter(\.worthPrefetching), [.jioSaavn])
-        XCTAssertEqual(SourceKind.allCases.map(\.rawValue), ["ADDON", "CUSTOM_MODULE", "MODULE", "JIOSAAVN", "YOUTUBE"])
+        XCTAssertEqual(SourceKind.allCases.filter(\.canServeLossless), [.addon, .customModule, .module, .monochrome])
+        XCTAssertEqual(SourceKind.allCases.filter(\.worthPrefetching), [.monochrome, .jioSaavn])
+        XCTAssertEqual(SourceKind.allCases.map(\.rawValue), ["ADDON", "CUSTOM_MODULE", "MODULE", "MONOCHROME", "JIOSAAVN", "YOUTUBE"])
     }
 }

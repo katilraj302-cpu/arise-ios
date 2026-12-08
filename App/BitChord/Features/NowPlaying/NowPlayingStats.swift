@@ -56,6 +56,7 @@ enum PlayerNerdStatsText {
         switch stream.origin {
         case .youtube: return "YouTube"
         case .jioSaavn: return "JioSaavn"
+        case .monochrome: return "Monochrome"
         case .addon, .module: return stream.sourceConfigId ?? stream.origin.rawValue
         case .local: return "Local Storage"
         case .networkShare: return stream.url.host() ?? "Network"

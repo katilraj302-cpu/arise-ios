@@ -20,6 +20,9 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
     case customModule = "CUSTOM_MODULE"
     /// A built-in module index. Legacy, never created any more; kept so stored configs decode.
     case module = "MODULE"
+    /// Monochrome: a public FLAC catalogue, no account. The only source that hands over a whole
+    /// lossless file for a track id.
+    case monochrome = "MONOCHROME"
     /// Optional JioSaavn streams up to 320 kbps AAC.
     case jioSaavn = "JIOSAAVN"
     /// YouTube Music: the full catalogue, the only source of feeds, radio and related tracks.
@@ -34,6 +37,7 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
         case .addon: return "Addon"
         case .customModule: return "Custom module"
         case .module: return "Module source"
+        case .monochrome: return "Monochrome"
         case .jioSaavn: return "JioSaavn"
         case .youtube: return "YouTube Music"
         }
@@ -49,6 +53,8 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
         case .module:
             return "A URL to a compatible module index. Modules are JS plugins that can search and "
                 + "stream from services like Tidal, Qobuz, Apple Music and more."
+        case .monochrome:
+            return "A public FLAC catalogue with no account. Lossless files streamed as they are."
         case .jioSaavn:
             return "Optional JioSaavn streams up to 320kbps AAC/MP4. Catalogue matching can select the wrong song."
         case .youtube:
@@ -61,6 +67,7 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
         switch self {
         case .addon: return ["FLAC", "Lossless", "Hi-Res"]
         case .customModule, .module: return ["FLAC", "Lossless", "Hi-Res", "Plugins"]
+        case .monochrome: return ["FLAC", "Lossless", "No account"]
         case .jioSaavn: return ["High Quality", "320kbps"]
         case .youtube: return ["Lossy", "Full catalogue", "Radio"]
         }
@@ -70,14 +77,14 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
     public var needsServer: Bool {
         switch self {
         case .addon, .customModule, .module: return true
-        case .jioSaavn, .youtube: return false
+        case .jioSaavn, .monochrome, .youtube: return false
         }
     }
 
     /// Whether this kind can serve bit-exact audio when asked.
     public var canServeLossless: Bool {
         switch self {
-        case .addon, .customModule, .module: return true
+        case .addon, .customModule, .module, .monochrome: return true
         case .jioSaavn, .youtube: return false
         }
     }
@@ -85,7 +92,7 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
     /// Whether this kind answers fast enough to be worth asking *before* a track plays, so its copy
     /// can be pinned and cached ahead of time. JioSaavn answers in about 0.4 s; a module index takes
     /// 7–13 s. YouTube is false too: it is warmed through the audio cache's own read-ahead.
-    public var worthPrefetching: Bool { self == .jioSaavn }
+    public var worthPrefetching: Bool { self == .jioSaavn || self == .monochrome }
 
     /// Where this kind sits in the walk, low first. Addons and custom modules share
     /// ``userAddedRank`` so their relative order is the user's drag order, not the enum order.
@@ -93,8 +100,9 @@ public enum SourceKind: String, Codable, Hashable, Sendable, CaseIterable {
         switch self {
         case .addon, .customModule: return Self.userAddedRank
         case .module: return 1
-        case .jioSaavn: return 2
-        case .youtube: return 3
+        case .monochrome: return 2
+        case .jioSaavn: return 3
+        case .youtube: return 4
         }
     }
 

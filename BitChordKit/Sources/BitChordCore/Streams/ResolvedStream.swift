@@ -14,6 +14,8 @@ public enum StreamOrigin: String, Codable, Hashable, Sendable, CaseIterable {
     /// A legacy JS module source (PORTING Q4).
     case module
     case jioSaavn
+    /// Monochrome's public FLAC catalogue.
+    case monochrome
     /// A file on this device: a download or a Files import.
     case local
     /// A WebDAV or SMB share.
@@ -26,6 +28,7 @@ public enum StreamOrigin: String, Codable, Hashable, Sendable, CaseIterable {
         case .addon: return .addon
         case .module: return .module
         case .jioSaavn: return .jioSaavn
+        case .monochrome: return .monochrome
         case .local, .networkShare: return nil
         }
     }

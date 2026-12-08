@@ -192,6 +192,7 @@ private struct SourceRow: View {
     private var symbol: String {
         switch config.kind {
         case .addon, .customModule, .module: return "puzzlepiece.extension.fill"
+        case .monochrome: return "opticaldisc.fill"
         case .jioSaavn: return "waveform"
         case .youtube: return "play.circle.fill"
         }

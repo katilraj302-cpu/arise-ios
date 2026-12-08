@@ -311,6 +311,8 @@ public final class SourceRegistry {
         case .customModule, .module:
             // Same protocol, same implementation — the kinds differ only in rank.
             return ModuleSource(config: config, environment: environment)
+        case .monochrome:
+            return MonochromeSource(config: config, service: MonochromeService(session: environment.session))
         case .jioSaavn:
             return JioSaavnSource(config: config, service: JioSaavnService(session: environment.session))
         case .youtube:
@@ -318,7 +320,7 @@ public final class SourceRegistry {
         }
     }
 
-    private nonisolated static let builtInKinds: [SourceKind] = [.jioSaavn, .youtube]
+    private nonisolated static let builtInKinds: [SourceKind] = [.monochrome, .jioSaavn, .youtube]
 
     // MARK: Track identity
 

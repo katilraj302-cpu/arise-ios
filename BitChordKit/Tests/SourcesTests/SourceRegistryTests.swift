@@ -45,7 +45,7 @@ final class AddonOrderTests: XCTestCase {
         let registry = makeRegistry()
         let addons = seed(registry, "a", "b")
         registry.reorderAddons([addons[1].id, addons[0].id])
-        XCTAssertEqual(registry.configs.map(\.kind), [.addon, .addon, .jioSaavn, .youtube])
+        XCTAssertEqual(registry.configs.map(\.kind), [.addon, .addon, .monochrome, .jioSaavn, .youtube])
     }
 
     func testAnAddonMissingFromTheOrderIsKeptRatherThanDropped() {
