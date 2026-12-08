@@ -1,0 +1,35 @@
+{
+  "name": "Arise",
+  "identifier": "com.music.bitchord.source",
+  "subtitle": "Arise builds, signed on your own phone",
+  "description": "Arise with AI Mix: songs jump to their hook, the bar counts the 50-second sample, and the next track is cued on a downbeat.",
+  "iconURL": "https://raw.githubusercontent.com/katilraj302-cpu/arise-ios/main/docs/arise-icon.png",
+  "tintColor": "#111111",
+  "featuredApps": [
+    "com.music.bitchord"
+  ],
+  "apps": [
+    {
+      "name": "Arise",
+      "bundleIdentifier": "com.music.bitchord",
+      "developerName": "Raj",
+      "subtitle": "Music player with AI Mix",
+      "localizedDescription": "Arise plays your library and mixes it: AI Mix jumps to a song's hook, shows the sample clock (0:00 to -0:49) and cues the next track on a downbeat.",
+      "iconURL": "https://raw.githubusercontent.com/katilraj302-cpu/arise-ios/main/docs/arise-icon.png",
+      "tintColor": "#111111",
+      "category": "music",
+      "versions": [
+        {
+          "version": "1.0.9",
+          "buildVersion": "18",
+          "date": "2026-12-09",
+          "localizedDescription": "App update check, and AI Mix as before: hook jump, sample clock, Mixing badge, downbeat cue.",
+          "downloadURL": "https://github.com/katilraj302-cpu/arise-ios/releases/download/v1.0.9/Arise-unsigned.ipa",
+          "size": 31814771,
+          "minOSVersion": "17.0"
+        }
+      ]
+    }
+  ],
+  "news": []
+}
