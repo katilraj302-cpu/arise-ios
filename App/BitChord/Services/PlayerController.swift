@@ -105,6 +105,11 @@ final class PlayerController {
 
     /// The track AI Mix has already moved onto its hook, so a repeat announcement cannot seek twice.
     @ObservationIgnored private var aiMixSeekedTrackID: String?
+    /// What the AI Mix switches read as on the last tick, so a switch-on is noticed exactly once.
+    @ObservationIgnored private var aiMixEnabledLast: Bool?
+    /// Set when AI Mix was just switched on: the next tick puts the playing track on its hook even
+    /// if it has already played past it.
+    @ObservationIgnored private var aiMixForceHook = false
     /// Runs while the app is open: asks for the playing track's analysis and moves it onto its hook
     /// the moment one can be placed, whether or not anything follows it in the queue.
     @ObservationIgnored private var aiMixWatch: Task<Void, Never>?
@@ -956,12 +961,28 @@ final class PlayerController {
     }
 
     private func aiMixTick() {
-        guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty,
+        let enabled = settings.smartFadeEnabled && settings.aiMixSamplesEnabled && !isInParty
+        // Switching AI Mix on is a request for the hook, wherever the song happens to be: Dial
+        // re-clips the item and starts the sample again, so a switch-on mid-song must land on the
+        // best part too, not stay wherever the listener was.
+        if enabled && aiMixEnabledLast != true { aiMixForceHook = true }
+        aiMixEnabledLast = enabled
+        guard enabled,
               let song = currentSong, !song.isVideoOrigin,
               let automix else { return }
         let length = song.durationMillis > 0 ? Double(song.durationMillis) / 1_000 : duration
         guard length > 0 else { return }
         automix.prepareAiMix(for: song, length: length)
+        if aiMixForceHook {
+            // Wait for the item to be open before spending the request, or the seek lands on
+            // nothing and the song starts from its first frame.
+            guard engine.duration > 0,
+                  let window = automix.aiMixSampleWindow(for: song.videoId, length: length) else { return }
+            aiMixForceHook = false
+            aiMixSeekedTrackID = song.videoId
+            engine.seek(to: window.start)
+            return
+        }
         guard aiMixSeekedTrackID != song.videoId else { return }
         guard let window = automix.aiMixJump(for: song, length: length, position: engine.position) else { return }
         aiMixSeekedTrackID = song.videoId
