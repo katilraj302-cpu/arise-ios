@@ -338,7 +338,10 @@ final class AppModel {
         automixStopped = stopped
         automixBudget = budget
         let search = InnerTubeSongSearch(repository: repository)
-        automix = AutomixTransitionPlanner(isStopped: { stopped.value }) {
+        automix = AutomixTransitionPlanner(
+            isStopped: { stopped.value },
+            aiMixSamplesEnabled: { [settings] in settings.smartFadeEnabled && settings.aiMixSamplesEnabled }
+        ) {
             TrackAnalyzer(
                 renditions: renditions,
                 store: AutomixAnalysisStore(),

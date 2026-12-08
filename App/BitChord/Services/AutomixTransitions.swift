@@ -47,13 +47,20 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     @ObservationIgnored private var analyzerStorage: AutomixAnalysisProviding?
     /// True while nothing should be measured (a Listen Together party, Automix off).
     @ObservationIgnored private let isStopped: @MainActor () -> Bool
+    /// Whether AI Mix's sample windows are in force (Automix on and the listener left AI Mix on).
+    @ObservationIgnored private let aiMixSamplesEnabled: @MainActor () -> Bool
 
     /// The pair the engine last asked about, published only when it changes.
     private(set) var pairStatus: AutomixPairStatus?
     @ObservationIgnored private var lastVerdict = ""
 
-    init(isStopped: @escaping @MainActor () -> Bool = { false }, analyzer: @escaping @MainActor () -> AutomixAnalysisProviding) {
+    init(
+        isStopped: @escaping @MainActor () -> Bool = { false },
+        aiMixSamplesEnabled: @escaping @MainActor () -> Bool = { false },
+        analyzer: @escaping @MainActor () -> AutomixAnalysisProviding
+    ) {
         self.isStopped = isStopped
+        self.aiMixSamplesEnabled = aiMixSamplesEnabled
         makeAnalyzer = analyzer
     }
 
@@ -66,6 +73,17 @@ final class AutomixTransitionPlanner: TransitionPlanning {
 
     /// Whether the analyzer has been created (tests; the app releases nothing before that).
     var hasAnalyzer: Bool { analyzerStorage != nil }
+
+    /// Where AI Mix should open a track: its hook sample's start, or nil when AI Mix is off, a party
+    /// owns playback, or the analysis cannot place a window.
+    ///
+    /// Read by ``PlayerController`` when a fresh track is loaded so the song opens on its best part
+    /// rather than its first frame. Cheap when AI Mix is off — it answers nil before the analyzer is
+    /// ever created.
+    func aiMixSampleStart(for videoId: String, length: Double) -> Double? {
+        guard !isStopped(), aiMixSamplesEnabled() else { return nil }
+        return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)?.start
+    }
 
     // MARK: TransitionPlanning
 
@@ -83,13 +101,28 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         }
         let current = analyzer.analysis(for: outgoing.videoId)
         let next = analyzer.analysis(for: incoming.videoId)
+
+        // AI Mix: open each track on its ~50-second hook sample and mix at the outgoing sample's
+        // end, cueing the incoming track at its own sample start. Falls back to the ordinary plan
+        // once the outgoing sample has run out, or when either side has no window.
+        var sampleWindows: (outgoing: AiMixSampleWindow, incoming: AiMixSampleWindow)?
+        if aiMixSamplesEnabled(),
+           let outWindow = AiMixSamples.window(for: current, length: context.duration),
+           let inWindow = AiMixSamples.window(for: next, length: incomingDuration ?? 0),
+           context.position < outWindow.end - Self.sampleFallbackLeadSeconds {
+            sampleWindows = (outWindow, inWindow)
+        }
+
+        // With a sample window the outgoing track is treated as ending where the sample does, so the
+        // planner places the mix-out there rather than near the song's real end.
+        let planLength = sampleWindows?.outgoing.end ?? context.duration
         let plan = TransitionPlanner.plan(
             analysis: current,
             nextAnalysis: next,
-            currentTrack: Self.info(outgoing, durationSeconds: context.duration),
+            currentTrack: Self.info(outgoing, durationSeconds: planLength),
             nextTrack: Self.info(incoming, durationSeconds: incomingDuration ?? 0),
             currentTime: context.position,
-            duration: context.duration,
+            duration: planLength,
             fadeSeconds: context.fallbackOverlap,
             mode: .smart
         )
@@ -100,7 +133,19 @@ final class AutomixTransitionPlanner: TransitionPlanning {
             reason: plan.reason, style: plan.transitionStyle, isRealMix: plan.isRealMix
         ))
         log(plan, from: outgoing.videoId, to: incoming.videoId, current: current, next: next)
-        return Self.spec(for: plan, currentState: currentState, nextState: nextState)
+        guard var spec = Self.spec(for: plan, currentState: currentState, nextState: nextState) else { return nil }
+        if let windows = sampleWindows {
+            // The sample's end is the mix-out point, whatever interior anchor the planner found: a
+            // 50-second sample is the promise. Keep the planner's overlap length and move the window
+            // so it lands there, then enter on the incoming hook without a tempo stretch.
+            let end = windows.outgoing.end
+            let overlap = min(max(spec.overlap, 2), max(2, end - 1))
+            spec.startTime = max(0, end - overlap)
+            spec.overlap = overlap
+            spec.incomingCueTime = windows.incoming.start
+            spec.incomingRate = 1
+        }
+        return spec
     }
 
     /// The engine's spec for an Automix plan, or nil for "no transition here" (blocked: a speech or
@@ -138,6 +183,10 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         case .djFilter: return .djFilter
         }
     }
+
+    /// AI Mix's fallback lead: once the outgoing sample's end is this close, the window is spent and
+    /// the ordinary Automix plan takes over.
+    private static let sampleFallbackLeadSeconds: Double = 1.5
 
     /// A row without a song (never the case for queue items): the plain fade.
     private static func fallbackSpec(_ context: TransitionContext) -> TransitionSpec? {

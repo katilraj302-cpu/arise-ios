@@ -7804,6 +7804,28 @@
         }
       }
     },
+    "ai_mix_samples" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Mix: 50-second samples"
+          }
+        }
+      }
+    },
+    "ai_mix_samples_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Every song opens at its best part, then mixes across like a DJ set"
+          }
+        }
+      }
+    },
     "automix" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -225,6 +225,11 @@ struct SettingsScreen: View {
             SettingsToggleRow(symbol: "sparkles", title: L10n.automix,
                               subtitle: settings.smartFadeEnabled ? L10n.automixEnabledSubtitle : L10n.automixDisabledSubtitle,
                               isOn: $settings.smartFadeEnabled)
+        case .aiMixSamples:
+            SettingsSubToggleRow(title: L10n.aiMixSamples,
+                                 subtitle: L10n.aiMixSamplesSubtitle,
+                                 badge: nil,
+                                 isOn: $settings.aiMixSamplesEnabled)
         case .automixPerformance:
             SettingsRow(symbol: "slider.horizontal.3", title: L10n.automixPerformance,
                         subtitle: L10n.automixPerformanceSubtitle,

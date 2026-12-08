@@ -158,6 +158,10 @@ enum L10n {
     static var autoUnavailableTitle: String { tr("auto_unavailable_title") }
     /// AI Mix (beta)
     static var aiMixBeta: String { tr("ai_mix_beta") }
+    /// AI Mix: 50-second samples
+    static var aiMixSamples: String { tr("ai_mix_samples") }
+    /// Every song opens at its best part, then mixes across like a DJ set
+    static var aiMixSamplesSubtitle: String { tr("ai_mix_samples_subtitle") }
     /// Automix [BETA]
     static var automix: String { tr("automix") }
     /// Automix · this song: %1$s · next: %2$s

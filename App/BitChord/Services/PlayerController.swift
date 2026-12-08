@@ -386,7 +386,7 @@ final class PlayerController {
         guard currentSong != nil else { return }
         if engine.currentItem == nil, let song = currentSong {
             // Restored or failed before it ever opened: load it now.
-            engine.load(sources.item(for: song), startingAt: 0, playWhenReady: true)
+            engine.load(sources.item(for: song), startingAt: aiMixStart(for: song), playWhenReady: true)
             return
         }
         if engine.hasEnded {
@@ -873,14 +873,25 @@ final class PlayerController {
             return
         }
         if change.reason == .restartCurrent, engineBase == itemID {
-            engine.seek(to: 0)
+            engine.seek(to: aiMixStart(for: song))
             if playWhenReady == true { engine.play() }
             return
         }
         if engineBase != itemID { currentStream = nil }
         let start = TimeInterval(max(change.startPositionMs, 0)) / 1_000
         let play = change.reason == .restored ? false : playWhenReady
-        engine.load(sources.item(for: song), startingAt: start, playWhenReady: play)
+        // AI Mix: a fresh open (not a restored playhead) starts on the track's hook sample.
+        let loadStart = change.reason != .restored && start <= 0.5 ? aiMixStart(for: song) : start
+        engine.load(sources.item(for: song), startingAt: loadStart, playWhenReady: play)
+    }
+
+    /// Where AI Mix should open a track, in seconds: its hook sample start when AI Mix is on and the
+    /// analysis can place one, otherwise 0. Never touched during a Listen Together party, where the
+    /// host owns the playhead.
+    private func aiMixStart(for song: Song) -> TimeInterval {
+        guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty else { return 0 }
+        let length = song.durationMillis > 0 ? Double(song.durationMillis) / 1_000 : 0
+        return automix?.aiMixSampleStart(for: song.videoId, length: length) ?? 0
     }
 
     private func bindQueue() {

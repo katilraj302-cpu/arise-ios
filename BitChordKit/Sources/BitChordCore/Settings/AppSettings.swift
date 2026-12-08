@@ -115,6 +115,13 @@ public final class AppSettings {
         didSet { write(.smartFadeEnabled, smartFadeEnabled) }
     }
 
+    /// AI Mix: open each track on its ~50-second hook sample and mix across sample boundaries, the
+    /// Android `AiMix` flavour of Automix. Only in force when ``smartFadeEnabled`` is on. On by
+    /// default, since it only ever rides inside Automix.
+    public var aiMixSamplesEnabled: Bool = true {
+        didSet { write(.aiMixSamplesEnabled, aiMixSamplesEnabled) }
+    }
+
     /// CPU budget for Automix's beat and vocal analysis.
     public var automixPerformanceMode: AutomixPerformanceMode = .balanced {
         didSet { write(.automixPerformanceMode, automixPerformanceMode.rawValue) }
@@ -892,6 +899,7 @@ public final class AppSettings {
 
         crossfadeSeconds = readInt(.crossfadeSeconds, default: 0)
         smartFadeEnabled = readBool(.smartFadeEnabled, default: false)
+        aiMixSamplesEnabled = readBool(.aiMixSamplesEnabled, default: true)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
