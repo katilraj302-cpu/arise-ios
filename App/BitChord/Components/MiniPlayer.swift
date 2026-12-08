@@ -1,4 +1,3 @@
-import Automix
 import BitChordCore
 import SwiftUI
 
@@ -253,11 +252,8 @@ private struct MiniPlayerProgress: View {
     @Environment(PlayerController.self) private var player
 
     var body: some View {
-        // AI Mix's bar runs across the sample, as Android's clipped item does.
-        let sample = player.aiMixSample
-        let offset = sample?.start ?? 0
-        let duration = sample.map { max($0.end - $0.start, 0) } ?? player.duration
-        let position = max(player.position - offset, 0)
+        let duration = player.duration
+        let position = player.position
         let fraction = duration > 0 ? min(max(position / duration, 0), 1) : 0
         GeometryReader { proxy in
             Capsule()
