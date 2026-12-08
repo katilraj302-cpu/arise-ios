@@ -82,9 +82,7 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     /// ever created.
     func aiMixSampleStart(for videoId: String, length: Double) -> Double? {
         guard !isStopped(), aiMixSamplesEnabled() else { return nil }
-        let window = AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)
-            ?? AiMixSamples.provisionalWindow(length: length)
-        return window?.start
+        return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)?.start
     }
 
     /// Asks the analyzer for the track being played, so AI Mix can place its hook even when nothing
@@ -115,8 +113,7 @@ final class AutomixTransitionPlanner: TransitionPlanning {
     /// real stretch of the sample left to hear. Independent of the queue — a single song gets it too.
     func aiMixJump(for song: Song, length: Double, position: Double) -> AiMixSampleWindow? {
         guard !isStopped(), aiMixSamplesEnabled() else { return nil }
-        let measured = AiMixSamples.window(for: analyzer.analysis(for: song.videoId), length: length)
-        guard let window = measured ?? AiMixSamples.provisionalWindow(length: length) else { return nil }
+        guard let window = AiMixSamples.window(for: analyzer.analysis(for: song.videoId), length: length) else { return nil }
         guard position.isFinite, position + 3 < window.start else { return nil }
         // Enough of the sample left to be worth the jump, so a track already past its hook is left
         // alone rather than yanked backwards near its mix-out.
@@ -153,14 +150,12 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         // once the outgoing sample has run out, or when the outgoing side has no window.
         var sampleWindows: (outgoing: AiMixSampleWindow, incoming: AiMixSampleWindow?)?
         if aiMixSamplesEnabled(),
-           let outWindow = AiMixSamples.window(for: current, length: context.duration)
-               ?? AiMixSamples.provisionalWindow(length: context.duration),
+           let outWindow = AiMixSamples.window(for: current, length: context.duration),
            context.position < outWindow.end - Self.sampleFallbackLeadSeconds {
             // The outgoing window is what the promise rests on: it decides where the sample ends and
             // the mix-out lands. The incoming side only refines the entry cue, and waiting for its
             // analysis to land delayed — or with a single-row queue, cancelled — the whole feature.
-            sampleWindows = (outWindow, AiMixSamples.window(for: next, length: incomingDuration ?? 0)
-                ?? AiMixSamples.provisionalWindow(length: incomingDuration ?? 0))
+            sampleWindows = (outWindow, AiMixSamples.window(for: next, length: incomingDuration ?? 0))
         }
         if let windows = sampleWindows {
             let key = "\(outgoing.videoId)#\(Int(windows.outgoing.start.rounded()))"
@@ -176,6 +171,9 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         // With a sample window the outgoing track is treated as ending where the sample does, so the
         // planner places the mix-out there rather than near the song's real end.
         let planLength = sampleWindows?.outgoing.end ?? context.duration
+        // Dial's fade for a sample: eight seconds, or a third of a sample too short to carry one.
+        // Outside AI Mix the listener's own crossfade length still applies.
+        let planFade = sampleWindows.map { AiMixSamples.fadeSeconds(for: $0.outgoing) } ?? context.fallbackOverlap
         let plan = TransitionPlanner.plan(
             analysis: current,
             nextAnalysis: next,
@@ -183,7 +181,7 @@ final class AutomixTransitionPlanner: TransitionPlanning {
             nextTrack: Self.info(incoming, durationSeconds: incomingDuration ?? 0),
             currentTime: context.position,
             duration: planLength,
-            fadeSeconds: context.fallbackOverlap,
+            fadeSeconds: planFade,
             mode: .smart
         )
         let currentState = analyzer.state(of: outgoing.videoId)

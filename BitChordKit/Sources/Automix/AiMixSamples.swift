@@ -2,11 +2,10 @@ import Foundation
 
 /// The stretch of one track AI Mix plays: it starts here and the mix-out happens at ``end``.
 ///
-/// AI Mix is the sample-based flavour of Automix (Android Dial 2.0.1's "AI Mix: 50-second samples,
-/// mixed like a DJ set"). Instead of playing a song from its first frame and mixing near its
-/// natural end, each track opens at its hook — the drop/chorus the analysis points at — and the
-/// transition lands roughly one sample later. Times are in the track's own timeline seconds, the
-/// same clock the analysis and the planner already use.
+/// AI Mix is the sample-based flavour of Automix: instead of playing a song from its first frame
+/// and mixing near its natural end, each track opens on its hook — the loudest fifty seconds the
+/// analysis can find — and the transition lands when that sample runs out. Times are in the
+/// track's own timeline seconds, the same clock the planner already uses.
 public struct AiMixSampleWindow: Sendable, Equatable {
     public var start: Double
     public var end: Double
@@ -19,113 +18,107 @@ public struct AiMixSampleWindow: Sendable, Equatable {
     public var duration: Double { end - start }
 }
 
-/// Picks each track's ~50-second sample window from its stored analysis.
+/// Picks each track's fifty-second sample window.
 ///
-/// The window opens on the best entry the analysis offers (a main or intro drop, snapped to the
-/// phrase grid, falling back to the loudest sustained stretch) and runs for ``defaultLengthSeconds``.
-/// Nothing here touches PCM; it reads the same stored fields ``TransitionPolicy`` does, so an
-/// unanalysed track simply yields nil and the caller keeps its ordinary behaviour.
+/// This is the Android app's own rule, ported rather than reinvented: the window opens on the
+/// start of the **loudest fifty-second stretch** the energy curve offers — the chorus, in practice
+/// — inside a band that begins at ``earliestShare`` of the track (and never before the intro ends)
+/// and ends where a full sample plus a little tail still fits. The chosen start is then nudged back
+/// onto a phrase boundary so the cut lands musically.
+///
+/// Nothing here needs a tagged drop: the curve is enough, which matters because it is the one field
+/// the cheap pass already produces. A track with no usable curve still gets the promise — it opens
+/// ``fallbackShare`` of the way in, the same third the Android app falls back to.
 public enum AiMixSamples {
-    /// How long a sample runs. Dial's AI Mix strings name fifty seconds.
+    /// How long a sample runs.
     public static let defaultLengthSeconds: Double = 50
 
-    /// Tracks shorter than this are not worth sampling: a 50-second cut plus a mix-out would eat
-    /// most of the song.
-    public static let minimumTrackSeconds: Double = 80
+    /// The sample never reaches the track's final frame: a short tail keeps the mix-out off the
+    /// very end, where the decoder's last samples are unreliable anyway.
+    public static let tailClearanceSeconds: Double = 1.5
 
-    /// Keep the sample's end clear of the track's own content end, so the mix has something to land
-    /// on rather than starting on the final frame.
-    public static let tailClearanceSeconds: Double = 2
+    /// No sample may open before this share of the track, whatever the curve says: the opening is
+    /// intro and pickup, not the part a listener wants.
+    public static let earliestShare: Double = 0.15
 
-    /// The sample window for a track, or nil when the analysis cannot place one (unanalysed, too
-    /// short, or no room for a full sample).
+    /// Where an unmeasured track opens: a third in, past the intro and into the body.
+    public static let fallbackShare: Double = 0.33
+
+    /// How far back from the loudest start a phrase boundary may pull it.
+    public static let snapToleranceSeconds: Double = 8
+
+    /// A curve thinner than this cannot say where the loud part is, and the search would just be
+    /// reading noise.
+    public static let minimumCurvePoints = 8
+
+    /// The crossfade a sample mix runs: eight seconds, shortened for a sample too short to carry
+    /// one. The fade is a slice of the outgoing sample, so a third of it is the ceiling.
+    public static func fadeSeconds(for window: AiMixSampleWindow) -> Double {
+        min(max(min(8, window.duration / 3), 1), 8)
+    }
+
+    /// The sample window for a track, or nil only when its length is unknown.
     ///
     /// - Parameters:
-    ///   - analysis: the track's stored analysis.
-    ///   - length: the track's duration in seconds, when the caller knows it (the decoder's figure);
-    ///     the analysis' own duration is used as a fallback.
+    ///   - analysis: the track's stored analysis; anything not ready reads as unmeasured.
+    ///   - length: the track's duration in seconds, when the caller knows it (the decoder's
+    ///     figure); the analysis' own duration is used as a fallback.
     ///   - sampleLength: the window length, exposed for tests.
     public static func window(
         for analysis: TrackAnalysis,
         length: Double,
         sampleLength: Double = defaultLengthSeconds
     ) -> AiMixSampleWindow? {
-        // Deliberately not ``isUsable``: that also demands a tempo, and a track the beat tracker
-        // could not put on a grid still has a hook worth opening on. Only "ready" is required, so
-        // an analysis that never landed keeps the caller on its ordinary behaviour.
-        guard analysis.status == TrackAnalysis.statusReady else { return nil }
         let measured = length.isFinite && length > 0 ? length : nil
         let analysed = analysis.duration.isFinite && analysis.duration > 0 ? analysis.duration : nil
         // The shorter of the two: the decoder's figure is authoritative but may be missing, and the
         // analysis's own duration may predate a trim.
         let trackLength = [measured, analysed].compactMap { $0 }.min() ?? 0
-        guard trackLength >= minimumTrackSeconds else { return nil }
+        guard trackLength > 0 else { return nil }
 
-        let contentEnd: Double = {
-            if analysis.contentEndTime > 0, analysis.contentEndTime <= trackLength { return analysis.contentEndTime }
-            return trackLength
-        }()
-        let latestStart = contentEnd - sampleLength - tailClearanceSeconds
-        guard latestStart > 0 else { return nil }
-        let earliestStart = max(0, TransitionPolicy.audibleStart(of: analysis))
-        guard latestStart > earliestStart else { return nil }
+        let latestStart = trackLength - sampleLength - tailClearanceSeconds
+        // Too short to hold a sample and a tail: play the whole thing and mix at its end, exactly
+        // what the Android app does with a duration it cannot fit a sample into.
+        guard latestStart > 0 else {
+            return AiMixSampleWindow(start: 0, end: min(sampleLength, trackLength))
+        }
 
-        let hook = preferredHookStart(analysis, earliest: earliestStart, latest: latestStart, sampleLength: sampleLength)
-        // A head-only pass has no energy curve: without a tagged drop the only place left is the
-        // latest legal start, which for a full-length song is its closing stretch. Better to wait for
-        // the whole-track pass than to open a listener there.
-        if hook == nil, analysis.energyCurve.isEmpty { return nil }
-        let snapped = snap(hook ?? latestStart, analysis: analysis, earliest: earliestStart, latest: latestStart)
-        return AiMixSampleWindow(start: snapped, end: snapped + sampleLength)
+        let fallback = min(max(trackLength * fallbackShare, 0), latestStart)
+        guard analysis.status == TrackAnalysis.statusReady,
+              analysis.energyCurve.count >= minimumCurvePoints else {
+            return window(start: fallback, sampleLength: sampleLength, trackLength: trackLength)
+        }
+
+        // The band a hook may live in. `introEndTime` is where the song stops being an intro;
+        // the share is a floor for tracks that never declare one.
+        var earliest = max(analysis.introEndTime, trackLength * earliestShare)
+        if !earliest.isFinite || earliest < 0 { earliest = 0 }
+        if earliest > latestStart { earliest = latestStart }
+
+        let loudest = loudestStart(analysis, earliest: earliest, latest: latestStart, window: sampleLength)
+        let chosen = loudest ?? fallback
+        let snapped = snapBack(chosen, analysis: analysis, earliest: earliest, latest: latestStart)
+        return window(start: snapped, sampleLength: sampleLength, trackLength: trackLength)
     }
 
-    /// How far into an unmeasured track the provisional sample opens: past the intro, where most
-    /// songs have arrived at the body, without guessing at a hook the analysis does not have.
-    static let provisionalStartFraction: Double = 0.15
-    /// Floor for the same, so a short track does not open in its first bar.
-    static let provisionalMinimumStartSeconds: Double = 8
-
-    /// A sample window for a track the analysis cannot place yet.
-    ///
-    /// ``window(for:length:)`` needs a measured hook, and on a streamed track that measurement can
-    /// lag the playback by minutes or never land at all — the whole-file pass waits for a complete
-    /// cached copy. With nothing but that, switching AI Mix on did nothing a listener could hear,
-    /// which is exactly the complaint it earned. This gives the feature a promise it can keep
-    /// immediately: skip the opening and play one fifty-second sample, then mix out. The measured
-    /// window replaces it the moment it exists, and a track that really cannot be measured still
-    /// behaves like AI Mix rather than like a plain player.
-    public static func provisionalWindow(
-        length: Double,
-        sampleLength: Double = defaultLengthSeconds
-    ) -> AiMixSampleWindow? {
-        guard length.isFinite, length >= minimumTrackSeconds else { return nil }
-        let latestStart = length - sampleLength - tailClearanceSeconds
-        guard latestStart > 0 else { return nil }
-        let opening = max(provisionalMinimumStartSeconds, length * provisionalStartFraction)
-        let start = min(opening, latestStart)
-        guard start > 0 else { return nil }
-        return AiMixSampleWindow(start: start, end: start + sampleLength)
+    private static func window(start: Double, sampleLength: Double, trackLength: Double) -> AiMixSampleWindow {
+        let clamped = min(max(start, 0), trackLength)
+        let end = min(clamped + sampleLength, trackLength - tailClearanceSeconds)
+        return AiMixSampleWindow(start: clamped, end: max(end, clamped))
     }
 
     // MARK: - Hook selection
 
-    /// The earliest analyzed entry point that fits a full sample, else the loudest sustained window,
-    /// else the latest possible start. Main drops (a chorus arriving) beat intro drops, which beat a
-    /// bare phrase line: the listener wants the hook, not the first moment the file makes sound.
-    private static func preferredHookStart(_ analysis: TrackAnalysis, earliest: Double, latest: Double, sampleLength: Double) -> Double? {
-        let candidates = analysis.mixInCandidates
-            .filter { $0.time.isFinite && $0.time >= earliest && $0.time <= latest }
-        let mainDrops = candidates.filter { $0.type == "main_drop" }.map(\.time).sorted()
-        if let first = mainDrops.first { return first }
-        let introDrops = candidates.filter { $0.type == "intro_drop" }.map(\.time).sorted()
-        if let first = introDrops.first { return first }
-        return loudestWindowStart(analysis, window: sampleLength, earliest: earliest, latest: latest)
-    }
-
-    /// The start of the loudest ``window``-second stretch, the chorus when no drop was tagged.
-    private static func loudestWindowStart(_ analysis: TrackAnalysis, window: Double, earliest: Double, latest: Double) -> Double? {
+    /// The start of the loudest ``window``-second stretch between ``earliest`` and ``latest``:
+    /// the chorus, for any song that has one.
+    private static func loudestStart(
+        _ analysis: TrackAnalysis,
+        earliest: Double,
+        latest: Double,
+        window: Double
+    ) -> Double? {
         let curve = analysis.energyCurve.filter { $0.time.isFinite && $0.energy.isFinite && $0.energy >= 0 }
-        guard curve.count >= 2 else { return nil }
+        guard curve.count >= minimumCurvePoints else { return nil }
         var bestStart: Double?
         var bestMean = -Double.infinity
         for point in curve {
@@ -134,9 +127,7 @@ public enum AiMixSamples {
             let end = start + window
             var sum = 0.0
             var count = 0
-            for other in curve {
-                if other.time < start { continue }
-                if other.time > end { break }
+            for other in curve where other.time >= start && other.time < end {
                 sum += other.energy
                 count += 1
             }
@@ -150,34 +141,27 @@ public enum AiMixSamples {
         return bestStart
     }
 
-    // MARK: - Grid snapping
-
-    /// Nudges a time onto the phrase grid, the downbeat grid, then the beat grid, pinned inside the
-    /// permitted start range.
-    private static func snap(_ time: Double, analysis: TrackAnalysis, earliest: Double, latest: Double) -> Double {
+    /// Pulls a time back onto the phrase line, then the downbeat line, within
+    /// ``snapToleranceSeconds``. Backwards only: snapping forward would leave part of the sample
+    /// the curve never vouched for.
+    private static func snapBack(_ time: Double, analysis: TrackAnalysis, earliest: Double, latest: Double) -> Double {
         func pin(_ value: Double) -> Double { automixClamp(value, earliest, latest) }
-        let beat = beatSeconds(analysis)
-        let bar = beat * 4
-
-        if let phrase = TransitionPolicy.nearestValue(analysis.phraseBoundaries, target: time, tolerance: bar / 2) {
+        if let phrase = lastBoundary(analysis.phraseBoundaries, atOrBefore: time) {
             return pin(phrase)
         }
-        if let downbeat = TransitionPolicy.nearestValue(analysis.downbeats, target: time, tolerance: beat / 2) {
+        if let downbeat = lastBoundary(analysis.downbeats, atOrBefore: time) {
             return pin(downbeat)
-        }
-        if beat > 0 {
-            let firstBeat = analysis.firstBeat.isFinite && analysis.firstBeat >= 0 ? analysis.firstBeat : 0
-            let steps = ((time - firstBeat) / beat).rounded()
-            let snapped = firstBeat + steps * beat
-            if snapped.isFinite { return pin(snapped) }
         }
         return pin(time)
     }
 
-    private static func beatSeconds(_ analysis: TrackAnalysis) -> Double {
-        let interval = analysis.beatInterval
-        if interval.isFinite && interval > 0 { return interval }
-        if analysis.bpm > 0 { return 60 / analysis.bpm }
-        return 0.5
+    /// The last value at or before ``time`` that is close enough to matter, or nil.
+    private static func lastBoundary(_ values: [Double], atOrBefore time: Double) -> Double? {
+        var best: Double?
+        for value in values {
+            guard value.isFinite, value <= time, time - value <= snapToleranceSeconds else { continue }
+            if value > (best ?? -Double.infinity) { best = value }
+        }
+        return best
     }
 }

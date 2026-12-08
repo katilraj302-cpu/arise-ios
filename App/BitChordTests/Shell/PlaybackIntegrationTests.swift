@@ -120,8 +120,7 @@ final class AutomixPlannerWiringTests: XCTestCase {
     }
 
     /// A synthetic analysis with a tagged main drop at 0:12 and a loud body after it.
-    private func aiMixAnalysis(trackId: String, duration: Double = 200) -> TrackAnalysis {
-        TrackAnalysis(
+    private func aiMixAnalysis(trackId: String, duration: Double = 200) -> TrackAnalysis {        TrackAnalysis(
             status: TrackAnalysis.statusReady,
             trackId: trackId,
             duration: duration,
@@ -151,19 +150,20 @@ final class AutomixPlannerWiringTests: XCTestCase {
             outgoing: first, incoming: second, position: 5, duration: 200, incomingDuration: 180
         ))
 
-        XCTAssertEqual(spec?.startTime ?? -1, 56, accuracy: 0.01, "the sample ends at 1:02, the fade is six seconds")
-        XCTAssertEqual(spec?.overlap ?? 0, 6, accuracy: 0.01)
+        XCTAssertEqual(spec?.startTime ?? -1, 72, accuracy: 0.01, "the sample ends at 1:20, Dial's eight-second fade")
+        XCTAssertEqual(spec?.overlap ?? 0, 8, accuracy: 0.01)
     }
 
     func testAnAlreadyPlayingTrackIsSentToItsHook() {
-        // What the listener sees the moment they switch AI Mix on: the song at 0:05 moves to 0:12.
+        // What the listener sees the moment they switch AI Mix on: the song at 0:05 moves onto the
+        // loudest stretch, which starts at 0:30 once the opening band is respected.
         let analyzer = RecordedAnalyses()
         analyzer.analyses = ["mixSample01": aiMixAnalysis(trackId: "mixSample01")]
         let planner = AutomixTransitionPlanner(aiMixSamplesEnabled: { true }) { analyzer }
         let song = Song(videoId: "mixSample01", title: "One", artist: "A")
 
         let window = planner.aiMixJump(for: song, length: 200, position: 5)
-        XCTAssertEqual(window?.start ?? -1, 12, accuracy: 0.5)
+        XCTAssertEqual(window?.start ?? -1, 30, accuracy: 0.5)
         XCTAssertNil(planner.aiMixJump(for: song, length: 200, position: 60), "already past the hook: leave it")
     }
 
@@ -176,13 +176,14 @@ final class AutomixPlannerWiringTests: XCTestCase {
         let second = Song(videoId: "unmeasured02", title: "Two", artist: "B")
 
         let start = planner.aiMixSampleStart(for: first.videoId, length: 210)
-        XCTAssertEqual(start ?? -1, 31.5, accuracy: 0.01, "past the intro, not the first frame")
+        XCTAssertEqual(start ?? -1, 69.3, accuracy: 0.5, "a third in, not the first frame")
 
         let spec = planner.transitionSpec(for: context(
             outgoing: first, incoming: second, position: 40, duration: 210, incomingDuration: 200
         ))
         XCTAssertNotNil(spec, "AI Mix still plans a mix-out without any analysis")
-        XCTAssertEqual(spec?.startTime ?? -1, 75.5, accuracy: 0.01, "the sample ends at 1:21.5, six seconds of fade")
+        XCTAssertEqual(spec?.startTime ?? -1, 111.3, accuracy: 0.01, "the sample ends at 1:59.3, minus the eight-second fade")
+        XCTAssertEqual(spec?.overlap ?? 0, 8, accuracy: 0.01)
     }
 
     func testPrepareMeasuresThePlayingTrackAndStopsOncePlaced() {

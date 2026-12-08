@@ -1,86 +1,102 @@
 import XCTest
 @testable import Automix
 
-/// AI Mix's sample window selection over recorded analyses.
+/// AI Mix's sample window: the loudest fifty seconds, chosen the way the Android app chooses it.
 final class AiMixSamplesTests: XCTestCase {
-    func testWindowOpensOnTheFirstDropAndRunsFiftySeconds() throws {
-        let analysis = AnalysisFixtures.track(duration: 210)
-        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 210))
-        let drop = try XCTUnwrap(analysis.mixInCandidates.first { $0.type == "intro_drop" })
-        XCTAssertEqual(window.duration, 50, accuracy: 0.001)
-        XCTAssertEqual(window.start, drop.time, accuracy: 0.5)
-        XCTAssertLessThanOrEqual(window.end, 208)
-    }
-
-    func testShortTrackHasNoWindow() {
-        let analysis = AnalysisFixtures.track(duration: 60)
-        XCTAssertNil(AiMixSamples.window(for: analysis, length: 60))
-    }
-
-    func testUnanalysedTrackHasNoWindow() {
-        XCTAssertNil(AiMixSamples.window(for: TrackAnalysis(), length: 200))
-    }
-
-    func testAHeadPassWithoutADropWaitsForTheWholeTrack() {
-        // Ready, but only the opening window was decoded: no curve, no tagged hook. Falling back to
-        // "the latest legal start" here would open the listener on the song's closing stretch.
-        let head = TrackAnalysis(status: TrackAnalysis.statusReady, trackId: "head0001", duration: 200, bpm: 120, beatInterval: 0.5)
-        XCTAssertNil(AiMixSamples.window(for: head, length: 200))
-    }
-
-    func testATrackWithoutATempoStillGetsItsHook() {
-        // A spoken-word or free-tempo track has no beat grid, but its drop is still the best part.
-        let analysis = TrackAnalysis(
-            status: TrackAnalysis.statusReady,
-            trackId: "noTempo001",
-            duration: 200,
-            mixInCandidates: [MixCandidate(time: 20, score: 0.8, type: "main_drop")]
-        )
-        XCTAssertEqual(AiMixSamples.window(for: analysis, length: 200)?.start ?? -1, 20, accuracy: 1.0)
-    }
-
-    func testWindowNeverRunsPastTheContentEnd() throws {
-        let analysis = AnalysisFixtures.track(duration: 120, contentEnd: 100)
-        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 120))
-        XCTAssertLessThanOrEqual(window.end, 100)
-    }
-
-    func testFallbackToTheLoudestWindowStartsOnTheGrid() throws {
-        // No tagged drops: only the energy curve can place the hook. The fixture's energy jumps at
-        // its drop, so the loudest 50-second stretch opens there, snapped to the phrase grid.
+    func testTheWindowOpensOnTheLoudestStretch() throws {
+        // Quiet until the chorus lands at 1:30, loud after it: the sample must open there, not on
+        // the track's first frame and not on a tagged drop.
         let analysis = AnalysisFixtures.track(
             duration: 210,
-            mixIn: [MixCandidate(time: 0.5, score: 0.8, type: "pickup")],
-            energy: { $0 < 16 ? 0.2 : 1.0 }
+            energy: { $0 < 90 ? 0.2 : 1.0 }
         )
         let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 210))
         XCTAssertEqual(window.duration, 50, accuracy: 0.001)
-        XCTAssertGreaterThanOrEqual(window.start, 0)
-        XCTAssertLessThanOrEqual(window.end, 208)
+        XCTAssertEqual(window.start, 90, accuracy: 1.5)
+        XCTAssertLessThanOrEqual(window.end, 210)
     }
 
-    // MARK: - The provisional window
-
-    func testAnUnmeasuredTrackStillGetsAFiftySecondSample() throws {
-        // The measured window is not there yet (or never will be: the whole-file pass waits for a
-        // complete cached copy). AI Mix must still keep its promise, so it skips the opening and
-        // runs one sample rather than playing the song from its first frame.
-        let window = try XCTUnwrap(AiMixSamples.provisionalWindow(length: 210))
-        XCTAssertEqual(window.duration, 50, accuracy: 0.001)
-        XCTAssertGreaterThan(window.start, 8, "past the intro")
-        XCTAssertLessThan(window.start, 60, "not somewhere near the end")
-        XCTAssertLessThanOrEqual(window.end, 208)
-    }
-
-    func testTheProvisionalSampleNeverRunsPastTheTrack() throws {
-        // A track only just long enough: the start is pulled back so the sample still fits.
-        let window = try XCTUnwrap(AiMixSamples.provisionalWindow(length: 80))
-        XCTAssertGreaterThanOrEqual(window.start, 0)
-        XCTAssertLessThanOrEqual(window.end, 78)
+    func testTheSampleRunsFiftySeconds() throws {
+        let analysis = AnalysisFixtures.track(duration: 210)
+        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 210))
         XCTAssertEqual(window.duration, 50, accuracy: 0.001)
     }
 
-    func testAShortTrackHasNoProvisionalWindow() {
-        XCTAssertNil(AiMixSamples.provisionalWindow(length: 60))
+    func testAnUnmeasuredTrackOpensAThirdOfTheWayIn() throws {
+        // No analysis at all: the same third the Android app falls back to. This is what makes AI
+        // Mix audible immediately instead of waiting for a whole-file measurement.
+        let window = try XCTUnwrap(AiMixSamples.window(for: TrackAnalysis(), length: 210))
+        XCTAssertEqual(window.start, 69.3, accuracy: 1.5)
+        XCTAssertEqual(window.duration, 50, accuracy: 0.001)
+    }
+
+    func testAHeadPassStillGetsItsSample() throws {
+        // Ready, but only the opening window was decoded: no curve to read, so the fallback third
+        // stands. Waiting for the whole-track pass is what made the feature look switched off.
+        let head = TrackAnalysis(
+            status: TrackAnalysis.statusReady, trackId: "head0001", duration: 210,
+            bpm: 120, beatInterval: 0.5
+        )
+        let window = try XCTUnwrap(AiMixSamples.window(for: head, length: 210))
+        XCTAssertEqual(window.start, 69.3, accuracy: 1.5)
+    }
+
+    func testAThinCurveIsNotTrusted() throws {
+        let thin = TrackAnalysis(
+            status: TrackAnalysis.statusReady, trackId: "thin0001", duration: 210, bpm: 120,
+            beatInterval: 0.5,
+            energyCurve: [EnergySample(time: 0, energy: 1), EnergySample(time: 1, energy: 1),
+                          EnergySample(time: 2, energy: 1)]
+        )
+        let window = try XCTUnwrap(AiMixSamples.window(for: thin, length: 210))
+        XCTAssertEqual(window.start, 69.3, accuracy: 1.5)
+    }
+
+    func testTheHookNeverOpensBeforeTheIntroEnds() throws {
+        // A forty-second intro has to be skipped even though the share floor would allow an
+        // earlier cut.
+        let analysis = TrackAnalysis(
+            status: TrackAnalysis.statusReady, trackId: "intro0001", duration: 210, bpm: 120,
+            beatInterval: 0.5, introEndTime: 80,
+            energyCurve: stride(from: 0.0, through: 210, by: 1).map { EnergySample(time: $0, energy: 1) }
+        )
+        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 210))
+        XCTAssertGreaterThanOrEqual(window.start, 80)
+    }
+
+    func testTheSampleNeverRunsPastTheFinalFrame() throws {
+        let analysis = AnalysisFixtures.track(duration: 120, contentEnd: 100)
+        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 120))
+        XCTAssertLessThanOrEqual(window.end, 118.5)
+        XCTAssertGreaterThan(window.start, 0)
+    }
+
+    func testATrackTooShortForASampleIsPlayedWholeAndMixedAtItsEnd() throws {
+        // Under a sample and its tail there is nothing to cut: the window is the track.
+        let window = try XCTUnwrap(AiMixSamples.window(for: TrackAnalysis(), length: 40))
+        XCTAssertEqual(window.start, 0)
+        XCTAssertEqual(window.end, 40, accuracy: 0.001)
+    }
+
+    func testAnUnknownLengthHasNoWindow() {
+        XCTAssertNil(AiMixSamples.window(for: TrackAnalysis(), length: 0))
+        XCTAssertNil(AiMixSamples.window(for: TrackAnalysis(), length: .nan))
+    }
+
+    func testTheSampleIsSnappedBackOntoAPhrase() throws {
+        // The loudest stretch starts between lines; the cut is pulled back onto the grid before it,
+        // never forward past the point the curve vouched for.
+        let analysis = AnalysisFixtures.track(duration: 210, energy: { $0 < 90.3 ? 0.2 : 1.0 })
+        let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 210))
+        XCTAssertLessThanOrEqual(window.start, 91.001)
+        XCTAssertLessThanOrEqual(91 - window.start, AiMixSamples.snapToleranceSeconds + 0.001)
+    }
+
+    func testTheSampleFadeIsEightSeconds() {
+        let full = AiMixSampleWindow(start: 30, end: 80)
+        XCTAssertEqual(AiMixSamples.fadeSeconds(for: full), 8, accuracy: 0.001)
+        // A sample shorter than twenty-four seconds cannot carry eight without eating itself.
+        let short = AiMixSampleWindow(start: 0, end: 18)
+        XCTAssertEqual(AiMixSamples.fadeSeconds(for: short), 6, accuracy: 0.001)
     }
 }
