@@ -97,6 +97,9 @@ final class PlayerController {
             automix?.onSampleWindow = { [weak self] videoId, window in
                 self?.aiMixWindowKnown(videoId, window)
             }
+            // Started here rather than in init: only a player with Automix wired has anything to
+            // watch, and test harnesses (which never wire it) stay exactly as quiet as before.
+            if automix == nil { aiMixWatch?.cancel() } else { startAiMixWatch() }
         }
     }
 
@@ -204,7 +207,6 @@ final class PlayerController {
         bindSettings()
         bindQueue()
         bindMusicOnlyConversion()
-        startAiMixWatch()
     }
 
     // MARK: - What the UI reads
@@ -932,6 +934,7 @@ final class PlayerController {
     /// nothing". This closes that gap: the playing track is measured from the moment it starts, and
     /// once its window exists the playhead moves onto the hook, queue or no queue.
     private func startAiMixWatch() {
+        aiMixWatch?.cancel()
         aiMixWatch = Task { [weak self] in
             while !Task.isCancelled {
                 guard (try? await Task.sleep(for: .milliseconds(750))) != nil else { return }
