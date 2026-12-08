@@ -915,6 +915,17 @@ final class PlayerController {
         return automix?.aiMixSampleStart(for: song.videoId, length: length) ?? 0
     }
 
+    /// The AI Mix sample the playing track is on, for the scrubber's own clock: Dial plays the
+    /// sample as a clipped item, so its bar runs 0 → 50 seconds and the remaining time counts down
+    /// to the mix. Nil when AI Mix is off, in a party, for a video, or before analysis places it.
+    var aiMixSample: AiMixSampleWindow? {
+        guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty,
+              let song = currentSong, !song.isVideoOrigin else { return nil }
+        let length = song.durationMillis > 0 ? Double(song.durationMillis) / 1_000 : engine.duration
+        guard length > 0 else { return nil }
+        return automix?.aiMixSampleWindow(for: song.videoId, length: length)
+    }
+
     /// AI Mix's window landed after the track had already opened: move onto the hook now, while the
     /// listener is still in the intro. Once per track, and only when there is a real stretch of the
     /// sample left to play.

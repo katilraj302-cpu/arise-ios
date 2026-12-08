@@ -85,6 +85,14 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)?.start
     }
 
+    /// The whole sample the playing track is using, for the scrubber. Android clips the item to
+    /// this window, so its bar runs 0 → 50 s; the iOS player keeps the full file open, so the view
+    /// maps the bar onto this range instead.
+    func aiMixSampleWindow(for videoId: String, length: Double) -> AiMixSampleWindow? {
+        guard !isStopped(), aiMixSamplesEnabled() else { return nil }
+        return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)
+    }
+
     /// Asks the analyzer for the track being played, so AI Mix can place its hook even when nothing
     /// follows it yet.
     ///

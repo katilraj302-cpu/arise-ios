@@ -1,4 +1,6 @@
+import Automix
 import BitChordCore
+import Foundation
 import MediaPlayer
 import PlaybackPolicy
 import SwiftUI
@@ -122,10 +124,16 @@ struct PlayerScrubberView: View {
     @Environment(PlayerController.self) private var player
 
     var body: some View {
-        let duration = max(player.duration, 0)
-        let shown = scrub.shown(position: player.position, duration: duration)
+        // Dial plays an AI Mix sample as a clipped item: its bar runs 0:00 → ~0:50 and the
+        // remaining time counts down to the mix. The iOS engine keeps the whole file open, so the
+        // bar is mapped onto the sample instead.
+        let sample = player.aiMixSample
+        let offset = sample?.start ?? 0
+        let duration = max(sample.map { max($0.end - $0.start, 0) } ?? player.duration, 0)
+        let position = max(player.position - offset, 0)
+        let shown = scrub.shown(position: position, duration: duration)
         let labels = PlayerTime.labels(fraction: shown, duration: duration)
-        let window = scrub.scrubbing ? nil : player.engine.transitionWindow.map { $0.start...$0.end }
+        let window = scrub.scrubbing ? nil : transitionRange(sample: sample)
         VStack(spacing: 0) {
             PlayerThinSlider(
                 value: shown,
@@ -135,7 +143,7 @@ struct PlayerScrubberView: View {
                     // rattle, and the beat that matters is where the playhead landed.
                     let fraction = scrub.release()
                     Haptics.shared.play(.select)
-                    player.seek(to: fraction * max(player.duration, 0))
+                    player.seek(to: offset + fraction * duration)
                 },
                 onCancel: { scrub.cancel() },
                 loading: loading,
@@ -168,16 +176,29 @@ struct PlayerScrubberView: View {
         .accessibilityValue("\(labels.elapsed), \(labels.remaining)")
         .accessibilityAdjustableAction { direction in
             let step: TimeInterval = 10
-            let target = direction == .increment ? player.position + step : max(player.position - step, 0)
-            player.seek(to: min(target, duration))
+            let target = direction == .increment ? player.position + step : player.position - step
+            player.seek(to: min(max(target, offset), offset + duration))
         }
         .accessibilityIdentifier("nowPlaying.scrubber")
-        .onChange(of: player.position) { _, position in
-            scrub.positionDidChange(position, duration: duration)
+        .onChange(of: player.position) { _, absolute in
+            scrub.positionDidChange(max(absolute - offset, 0), duration: duration)
         }
         .onChange(of: player.currentSong?.id) {
             scrub.trackDidChange()
         }
+    }
+
+    /// The planned transition window in the scrubber's own coordinates. With AI Mix on the bar
+    /// shows the sample, so the window is rebased from the whole track onto the sample's 0…1.
+    private func transitionRange(sample: AiMixSampleWindow?) -> ClosedRange<Double>? {
+        guard let planned = player.engine.transitionWindow else { return nil }
+        guard let sample else { return planned.start...planned.end }
+        let full = player.duration
+        let length = sample.end - sample.start
+        guard full > 0, length > 0 else { return nil }
+        let lower = (planned.start * full - sample.start) / length
+        let upper = (planned.end * full - sample.start) / length
+        return min(max(lower, 0), 1)...min(max(upper, 0), 1)
     }
 }
 
