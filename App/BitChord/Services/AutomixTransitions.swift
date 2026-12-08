@@ -85,6 +85,42 @@ final class AutomixTransitionPlanner: TransitionPlanning {
         return AiMixSamples.window(for: analyzer.analysis(for: videoId), length: length)?.start
     }
 
+    /// Asks the analyzer for the track being played, so AI Mix can place its hook even when nothing
+    /// follows it yet.
+    ///
+    /// Without this the analysis only ever started as part of planning a *pair*: a song played on
+    /// its own (or the first song of a queue) was never measured, so AI Mix had no window to move
+    /// to and the listener saw nothing happen. Cheap once analysed: ``TrackAnalyzer`` answers from
+    /// its store before the network.
+    func prepareAiMix(for song: Song, length: Double) {
+        guard !isStopped(), aiMixSamplesEnabled(), length > 0 else { return }
+        let analysis = analyzer.analysis(for: song.videoId)
+        if analysis.status == TrackAnalysis.statusReady,
+           AiMixSamples.window(for: analysis, length: length) != nil {
+            return
+        }
+        analyzer.request(
+            trackId: song.videoId,
+            uri: Self.analysisURI(for: song),
+            durationSeconds: length
+        )
+    }
+
+    /// Where AI Mix should move the playhead to right now, or nil when it should stay put.
+    ///
+    /// This is the "AI Mix did something" moment the listener expects the instant they switch it on:
+    /// a song already playing jumps to its hook once the analysis can place it, provided there is a
+    /// real stretch of the sample left to hear. Independent of the queue — a single song gets it too.
+    func aiMixJump(for song: Song, length: Double, position: Double) -> AiMixSampleWindow? {
+        guard !isStopped(), aiMixSamplesEnabled() else { return nil }
+        guard let window = AiMixSamples.window(for: analyzer.analysis(for: song.videoId), length: length) else { return nil }
+        guard position.isFinite, position + 3 < window.start else { return nil }
+        // Enough of the sample left to be worth the jump, so a track already past its hook is left
+        // alone rather than yanked backwards near its mix-out.
+        guard window.end - position >= 12 else { return nil }
+        return window
+    }
+
     /// Announced once per track, the first time AI Mix can place a window for the outgoing side.
     ///
     /// A track that started before its analysis landed opened on its first frame; the controller
@@ -111,13 +147,15 @@ final class AutomixTransitionPlanner: TransitionPlanning {
 
         // AI Mix: open each track on its ~50-second hook sample and mix at the outgoing sample's
         // end, cueing the incoming track at its own sample start. Falls back to the ordinary plan
-        // once the outgoing sample has run out, or when either side has no window.
-        var sampleWindows: (outgoing: AiMixSampleWindow, incoming: AiMixSampleWindow)?
+        // once the outgoing sample has run out, or when the outgoing side has no window.
+        var sampleWindows: (outgoing: AiMixSampleWindow, incoming: AiMixSampleWindow?)?
         if aiMixSamplesEnabled(),
            let outWindow = AiMixSamples.window(for: current, length: context.duration),
-           let inWindow = AiMixSamples.window(for: next, length: incomingDuration ?? 0),
            context.position < outWindow.end - Self.sampleFallbackLeadSeconds {
-            sampleWindows = (outWindow, inWindow)
+            // The outgoing window is what the promise rests on: it decides where the sample ends and
+            // the mix-out lands. The incoming side only refines the entry cue, and waiting for its
+            // analysis to land delayed — or with a single-row queue, cancelled — the whole feature.
+            sampleWindows = (outWindow, AiMixSamples.window(for: next, length: incomingDuration ?? 0))
         }
         if let windows = sampleWindows {
             let key = "\(outgoing.videoId)#\(Int(windows.outgoing.start.rounded()))"
@@ -159,8 +197,10 @@ final class AutomixTransitionPlanner: TransitionPlanning {
             let overlap = min(max(spec.overlap, 2), max(2, end - 1))
             spec.startTime = max(0, end - overlap)
             spec.overlap = overlap
-            spec.incomingCueTime = windows.incoming.start
-            spec.incomingRate = 1
+            if let incoming = windows.incoming {
+                spec.incomingCueTime = incoming.start
+                spec.incomingRate = 1
+            }
         }
         return spec
     }

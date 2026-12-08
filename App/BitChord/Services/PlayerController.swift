@@ -102,6 +102,9 @@ final class PlayerController {
 
     /// The track AI Mix has already moved onto its hook, so a repeat announcement cannot seek twice.
     @ObservationIgnored private var aiMixSeekedTrackID: String?
+    /// Runs while the app is open: asks for the playing track's analysis and moves it onto its hook
+    /// the moment one can be placed, whether or not anything follows it in the queue.
+    @ObservationIgnored private var aiMixWatch: Task<Void, Never>?
     /// Listen Together's say over play and pause (``ListenTogetherSession``): true means the party
     /// handled the press (a locked listener's own pause, or a play held for the party's start).
     @ObservationIgnored var partyTransport: (@MainActor (_ playing: Bool) async -> Bool)?
@@ -201,6 +204,7 @@ final class PlayerController {
         bindSettings()
         bindQueue()
         bindMusicOnlyConversion()
+        startAiMixWatch()
     }
 
     // MARK: - What the UI reads
@@ -916,8 +920,37 @@ final class PlayerController {
         guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty else { return }
         guard currentSong?.videoId == videoId, aiMixSeekedTrackID != videoId else { return }
         let position = engine.position
-        guard position < 12, window.start > position + 3 else { return }
+        guard position + 3 < window.start, window.end - position >= 12 else { return }
         aiMixSeekedTrackID = videoId
+        engine.seek(to: window.start)
+    }
+
+    /// AI Mix's own heartbeat: the analysis request and the hook jump for whatever is playing.
+    ///
+    /// The engine only plans a transition when something follows the current row, so a song played
+    /// on its own was never measured and AI Mix never moved — which read as "the switch does
+    /// nothing". This closes that gap: the playing track is measured from the moment it starts, and
+    /// once its window exists the playhead moves onto the hook, queue or no queue.
+    private func startAiMixWatch() {
+        aiMixWatch = Task { [weak self] in
+            while !Task.isCancelled {
+                guard (try? await Task.sleep(for: .milliseconds(750))) != nil else { return }
+                guard let self else { return }
+                self.aiMixTick()
+            }
+        }
+    }
+
+    private func aiMixTick() {
+        guard settings.smartFadeEnabled, settings.aiMixSamplesEnabled, !isInParty,
+              let song = currentSong, !song.isVideoOrigin,
+              let automix else { return }
+        let length = song.durationMillis > 0 ? Double(song.durationMillis) / 1_000 : duration
+        guard length > 0 else { return }
+        automix.prepareAiMix(for: song, length: length)
+        guard aiMixSeekedTrackID != song.videoId else { return }
+        guard let window = automix.aiMixJump(for: song, length: length, position: engine.position) else { return }
+        aiMixSeekedTrackID = song.videoId
         engine.seek(to: window.start)
     }
 

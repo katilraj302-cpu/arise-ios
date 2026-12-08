@@ -119,6 +119,68 @@ final class AutomixPlannerWiringTests: XCTestCase {
         XCTAssertEqual(spec?.markerVisible, false, "nothing measured: no window on the scrubber")
     }
 
+    /// A synthetic analysis with a tagged main drop at 0:12 and a loud body after it.
+    private func aiMixAnalysis(trackId: String, duration: Double = 200) -> TrackAnalysis {
+        TrackAnalysis(
+            status: TrackAnalysis.statusReady,
+            trackId: trackId,
+            duration: duration,
+            bpm: 120,
+            beatInterval: 0.5,
+            beatConfidence: 0.9,
+            downbeats: Array(stride(from: 0.0, through: duration, by: 2)),
+            firstBeat: 0,
+            contentEndTime: duration,
+            mixInCandidates: [MixCandidate(time: 12, score: 0.9, type: "main_drop")],
+            energyCurve: Array(stride(from: 0.0, through: duration, by: 1)).map {
+                EnergySample(time: $0, energy: $0 < 12 ? 0.3 : 1)
+            }
+        )
+    }
+
+    func testTheOutgoingSampleAloneSetsTheMixOut() {
+        // The incoming track has not been measured yet. AI Mix must still honour the playing track's
+        // sample: the mix-out lands where its fifty seconds end, not near the song's real end.
+        let analyzer = RecordedAnalyses()
+        analyzer.analyses = ["mixSample01": aiMixAnalysis(trackId: "mixSample01")]
+        let planner = AutomixTransitionPlanner(aiMixSamplesEnabled: { true }) { analyzer }
+        let first = Song(videoId: "mixSample01", title: "One", artist: "A")
+        let second = Song(videoId: "mixSample02", title: "Two", artist: "B")
+
+        let spec = planner.transitionSpec(for: context(
+            outgoing: first, incoming: second, position: 5, duration: 200, incomingDuration: 180
+        ))
+
+        XCTAssertEqual(spec?.startTime ?? -1, 56, accuracy: 0.01, "the sample ends at 1:02, the fade is six seconds")
+        XCTAssertEqual(spec?.overlap ?? 0, 6, accuracy: 0.01)
+    }
+
+    func testAnAlreadyPlayingTrackIsSentToItsHook() {
+        // What the listener sees the moment they switch AI Mix on: the song at 0:05 moves to 0:12.
+        let analyzer = RecordedAnalyses()
+        analyzer.analyses = ["mixSample01": aiMixAnalysis(trackId: "mixSample01")]
+        let planner = AutomixTransitionPlanner(aiMixSamplesEnabled: { true }) { analyzer }
+        let song = Song(videoId: "mixSample01", title: "One", artist: "A")
+
+        let window = planner.aiMixJump(for: song, length: 200, position: 5)
+        XCTAssertEqual(window?.start ?? -1, 12, accuracy: 0.5)
+        XCTAssertNil(planner.aiMixJump(for: song, length: 200, position: 60), "already past the hook: leave it")
+    }
+
+    func testPrepareMeasuresThePlayingTrackAndStopsOncePlaced() {
+        // A single-row queue: nothing follows, so only ``prepareAiMix`` can start the analysis.
+        let analyzer = RecordedAnalyses()
+        let planner = AutomixTransitionPlanner(aiMixSamplesEnabled: { true }) { analyzer }
+        let song = Song(videoId: "prep0001", title: "One", artist: "A")
+
+        planner.prepareAiMix(for: song, length: 200)
+        XCTAssertEqual(analyzer.requested.map(\.trackId), ["prep0001"])
+
+        analyzer.analyses = ["prep0001": aiMixAnalysis(trackId: "prep0001")]
+        planner.prepareAiMix(for: song, length: 200)
+        XCTAssertEqual(analyzer.requested.count, 1, "an analysable track is not asked for again")
+    }
+
     func testNothingIsMeasuredWhileStopped() {
         let analyzer = RecordedAnalyses()
         var stopped = true

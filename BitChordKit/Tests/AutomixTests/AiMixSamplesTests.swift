@@ -21,6 +21,24 @@ final class AiMixSamplesTests: XCTestCase {
         XCTAssertNil(AiMixSamples.window(for: TrackAnalysis(), length: 200))
     }
 
+    func testAHeadPassWithoutADropWaitsForTheWholeTrack() {
+        // Ready, but only the opening window was decoded: no curve, no tagged hook. Falling back to
+        // "the latest legal start" here would open the listener on the song's closing stretch.
+        let head = TrackAnalysis(status: TrackAnalysis.statusReady, trackId: "head0001", duration: 200, bpm: 120, beatInterval: 0.5)
+        XCTAssertNil(AiMixSamples.window(for: head, length: 200))
+    }
+
+    func testATrackWithoutATempoStillGetsItsHook() {
+        // A spoken-word or free-tempo track has no beat grid, but its drop is still the best part.
+        let analysis = TrackAnalysis(
+            status: TrackAnalysis.statusReady,
+            trackId: "noTempo001",
+            duration: 200,
+            mixInCandidates: [MixCandidate(time: 20, score: 0.8, type: "main_drop")]
+        )
+        XCTAssertEqual(AiMixSamples.window(for: analysis, length: 200)?.start ?? -1, 20, accuracy: 1.0)
+    }
+
     func testWindowNeverRunsPastTheContentEnd() throws {
         let analysis = AnalysisFixtures.track(duration: 120, contentEnd: 100)
         let window = try XCTUnwrap(AiMixSamples.window(for: analysis, length: 120))

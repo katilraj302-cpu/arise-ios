@@ -50,7 +50,10 @@ public enum AiMixSamples {
         length: Double,
         sampleLength: Double = defaultLengthSeconds
     ) -> AiMixSampleWindow? {
-        guard analysis.isUsable else { return nil }
+        // Deliberately not ``isUsable``: that also demands a tempo, and a track the beat tracker
+        // could not put on a grid still has a hook worth opening on. Only "ready" is required, so
+        // an analysis that never landed keeps the caller on its ordinary behaviour.
+        guard analysis.status == TrackAnalysis.statusReady else { return nil }
         let measured = length.isFinite && length > 0 ? length : nil
         let analysed = analysis.duration.isFinite && analysis.duration > 0 ? analysis.duration : nil
         // The shorter of the two: the decoder's figure is authoritative but may be missing, and the
@@ -68,6 +71,10 @@ public enum AiMixSamples {
         guard latestStart > earliestStart else { return nil }
 
         let hook = preferredHookStart(analysis, earliest: earliestStart, latest: latestStart, sampleLength: sampleLength)
+        // A head-only pass has no energy curve: without a tagged drop the only place left is the
+        // latest legal start, which for a full-length song is its closing stretch. Better to wait for
+        // the whole-track pass than to open a listener there.
+        if hook == nil, analysis.energyCurve.isEmpty { return nil }
         let snapped = snap(hook ?? latestStart, analysis: analysis, earliest: earliestStart, latest: latestStart)
         return AiMixSampleWindow(start: snapped, end: snapped + sampleLength)
     }
