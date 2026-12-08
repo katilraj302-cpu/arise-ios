@@ -255,7 +255,7 @@ private struct PlayerMixBars: View {
                     let wave = sin(time * 7 + Double(index) * 2.1)
                     Capsule()
                         .fill(.white.opacity(0.6))
-                        .frame(width: 2, height: animating ? 4 + (wave + 1) * 2.5 : 6)
+                        .frame(width: 2, height: animating ? CGFloat(4 + (wave + 1) * 2.5) : 6)
                 }
             }
             .frame(height: 10, alignment: .bottom)
