@@ -7804,6 +7804,17 @@
         }
       }
     },
+    "ai_mix_enabled" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "(enabled)"
+          }
+        }
+      }
+    },
     "ai_mix_samples" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -7822,6 +7833,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Every song opens at its best part, then mixes across like a DJ set"
+          }
+        }
+      }
+    },
+    "ai_mix_started" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Mix: 50-second samples, mixed like a DJ set"
+          }
+        }
+      }
+    },
+    "ai_mix_stopped" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AI Mix off"
           }
         }
       }
@@ -53212,6 +53245,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启用后，从最近任务界面关闭应用也会停止音乐播放。"
+          }
+        }
+      }
+    },
+    "mixing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mixing"
           }
         }
       }

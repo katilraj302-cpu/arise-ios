@@ -149,15 +149,22 @@ struct PlayerScrubberView: View {
                 }
                 .font(.caption.weight(.medium).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.55))
-                if let badge {
+                if player.isSmartMixInProgress && !scrub.scrubbing {
+                    PlayerMixBadge()
+                        .padding(.horizontal, 44)
+                        .transition(.opacity.combined(with: .scale(scale: 0.92)))
+                } else if let badge {
                     PlayerQualityBadgeView(badge: badge)
                         .padding(.horizontal, 44)
                 }
             }
             .offset(y: -9)
+            .animation(.easeInOut(duration: 0.22), value: player.isSmartMixInProgress)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(badge.map { "\(L10n.nowPlaying), \($0.playerLabel)" } ?? L10n.nowPlaying)
+        .accessibilityLabel(player.isSmartMixInProgress
+                            ? "\(L10n.nowPlaying), \(L10n.mixing)"
+                            : badge.map { "\(L10n.nowPlaying), \($0.playerLabel)" } ?? L10n.nowPlaying)
         .accessibilityValue("\(labels.elapsed), \(labels.remaining)")
         .accessibilityAdjustableAction { direction in
             let step: TimeInterval = 10
@@ -195,6 +202,44 @@ struct PlayerQualityBadgeView: View {
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Dial's "Mixing" caption, drawn in the scrubber's centre while a real AI Mix transition runs —
+/// the slot the quality badge normally fills. Three little bars keep time with the blend.
+struct PlayerMixBadge: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 5) {
+            PlayerMixBars(animating: !reduceMotion)
+            Text(L10n.mixing)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.white.opacity(0.72))
+                .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L10n.mixing)
+    }
+}
+
+private struct PlayerMixBars: View {
+    var animating: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !animating)) { context in
+            let time = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 1.5) {
+                ForEach(0..<3, id: \.self) { index in
+                    let wave = sin(time * 7 + Double(index) * 2.1)
+                    Capsule()
+                        .fill(.white.opacity(0.6))
+                        .frame(width: 2, height: animating ? 4 + (wave + 1) * 2.5 : 6)
+                }
+            }
+            .frame(height: 10, alignment: .bottom)
+        }
+        .accessibilityHidden(true)
     }
 }
 

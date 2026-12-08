@@ -158,10 +158,16 @@ enum L10n {
     static var autoUnavailableTitle: String { tr("auto_unavailable_title") }
     /// AI Mix (beta)
     static var aiMixBeta: String { tr("ai_mix_beta") }
+    /// (enabled)
+    static var aiMixEnabled: String { tr("ai_mix_enabled") }
     /// AI Mix: 50-second samples
     static var aiMixSamples: String { tr("ai_mix_samples") }
     /// Every song opens at its best part, then mixes across like a DJ set
     static var aiMixSamplesSubtitle: String { tr("ai_mix_samples_subtitle") }
+    /// AI Mix: 50-second samples, mixed like a DJ set
+    static var aiMixStarted: String { tr("ai_mix_started") }
+    /// AI Mix off
+    static var aiMixStopped: String { tr("ai_mix_stopped") }
     /// Automix [BETA]
     static var automix: String { tr("automix") }
     /// Automix · this song: %1$s · next: %2$s
@@ -1050,6 +1056,8 @@ enum L10n {
     static var miscellaneous: String { tr("miscellaneous") }
     /// When enabled, closing the app from the recent apps screen will also stop music playback.
     static var miscellaneousFooter: String { tr("miscellaneous_footer") }
+    /// Mixing
+    static var mixing: String { tr("mixing") }
     /// Mobile data
     static var mobileData: String { tr("mobile_data") }
     /// Mono
