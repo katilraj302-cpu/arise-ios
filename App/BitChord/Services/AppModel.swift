@@ -493,6 +493,11 @@ final class AppModel {
                 }
             ),
             ReplayObserver(recorder: replayRecorder, enrichment: replayEnrichment),
+            SponsorBlockObserver(
+                settings: settings,
+                client: SponsorBlockClient(storeURL: SponsorBlockClient.standardStoreURL()),
+                seek: { [weak player] in player?.seek(to: $0) }
+            ),
             YouTubeHistoryObserver(tracker: historyTracker),
             WidgetSnapshotObserver(player: player),
             OfflineBackupObserver(backup: offlineBackup, upcoming: { [weak self] in

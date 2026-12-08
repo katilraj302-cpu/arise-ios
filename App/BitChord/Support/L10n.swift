@@ -1706,6 +1706,10 @@ enum L10n {
     static var spatialAudioAtmosSubtitle: String { tr("spatial_audio_atmos_subtitle") }
     /// Widens stereo tracks for a more immersive feel
     static var spatialAudioSubtitle: String { tr("spatial_audio_subtitle") }
+    /// SponsorBlock
+    static var sponsorBlock: String { tr("sponsor_block") }
+    /// Skips sponsor reads and intros the community has marked
+    static var sponsorBlockSubtitle: String { tr("sponsor_block_subtitle") }
     /// sp_dc token
     static var spdcToken: String { tr("spdc_token") }
     /// Auto-hide player controls

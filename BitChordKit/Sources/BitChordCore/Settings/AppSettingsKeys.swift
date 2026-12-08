@@ -20,6 +20,9 @@ extension AppSettings {
         case aiMixSamplesEnabled = "ai_mix_samples"
         case automixPerformanceMode = "automix_performance_mode"
         case skipSilence = "skip_silence"
+        /// SponsorBlock segment skipping. Off by default, as on Android: it is a volunteer
+        /// database and a listener should opt in to community edits of their queue.
+        case sponsorBlock = "sponsorblock_enabled"
         case loudnessNormalization = "loudness_normalization"
         case dolbyAtmos = "dolby_atmos"
         /// Android's on/off switch for "Direct source stream" (on is Always). Still written beside

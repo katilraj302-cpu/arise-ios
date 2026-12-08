@@ -131,6 +131,12 @@ public final class AppSettings {
         didSet { write(.skipSilence, skipSilence) }
     }
 
+    /// Skips the stretches the SponsorBlock community has marked on a track: sponsor reads,
+    /// self-promotion, interaction asks and off-topic music. Off by default, like Android.
+    public var sponsorBlockEnabled: Bool = false {
+        didSet { write(.sponsorBlock, sponsorBlockEnabled) }
+    }
+
     /// Level every track to the same loudness using YouTube's per-track loudness figure
     /// (``ResolvedStream/loudnessDb``). On by default: a queue drawn from several sources spans
     /// mastering eras fifteen decibels apart. It is still a gain, so the audio pipeline readout
@@ -902,6 +908,7 @@ public final class AppSettings {
         aiMixSamplesEnabled = readBool(.aiMixSamplesEnabled, default: true)
         automixPerformanceMode = readEnum(.automixPerformanceMode, default: .balanced)
         skipSilence = readBool(.skipSilence, default: false)
+        sponsorBlockEnabled = readBool(.sponsorBlock, default: false)
         loudnessNormalization = readBool(.loudnessNormalization, default: true)
         dolbyAtmos = readBool(.dolbyAtmos, default: true)
         migrateDirectSourceStream()

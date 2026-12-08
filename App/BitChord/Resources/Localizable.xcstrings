@@ -89045,6 +89045,28 @@
         }
       }
     },
+    "sponsor_block" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SponsorBlock"
+          }
+        }
+      }
+    },
+    "sponsor_block_subtitle" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Skips sponsor reads and intros the community has marked"
+          }
+        }
+      }
+    },
     "spotify_canvas_auto_hide" : {
       "extractionState" : "manual",
       "localizations" : {
