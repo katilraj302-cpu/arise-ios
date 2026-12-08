@@ -157,7 +157,7 @@ final class SourceRegistryTests: XCTestCase {
             SourceConfig(kind: .youtube, enabled: false),
         ]
         let after = SourceRegistry.sourcesForInit(stored, forceJioSaavnOff: false)
-        XCTAssertEqual(after.map(\.kind), [.customModule, .youtube, .jioSaavn])
+        XCTAssertEqual(after.map(\.kind), [.customModule, .youtube, .monochrome, .jioSaavn])
         XCTAssertTrue(after.first { $0.kind == .youtube }!.enabled, "YouTube can't stay off")
     }
 
