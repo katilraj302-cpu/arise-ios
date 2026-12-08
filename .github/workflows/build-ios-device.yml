@@ -18,7 +18,7 @@ jobs:
       - name: Archive for a real iPhone (unsigned)
         run: |
           set -o pipefail
-          xcodebuild \
+          xcodebuild archive \
             -workspace BitChord.xcworkspace \
             -scheme BitChord \
             -configuration Release \
