@@ -1,0 +1,133 @@
+name: Demo recording
+
+# Records the Arise walkthrough (search → play → AI Mix) on a simulator and keeps the video as an
+# artifact. Run by hand: gh workflow run demo-record.yml -R katilraj302-cpu/arise-ios
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.0.app/Contents/Developer
+
+jobs:
+  record:
+    name: Record demo
+    runs-on: xcode-27
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show tools
+        run: |
+          xcodebuild -version
+          sysctl -n hw.ncpu
+
+      - name: Cache Swift package checkouts
+        uses: actions/cache@v4
+        with:
+          path: .spm
+          key: spm-${{ runner.os }}-${{ hashFiles('BitChordKit/Package.resolved', 'BitChord.xcworkspace/xcshareddata/swiftpm/Package.resolved') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      - name: Build for testing (E2E plan)
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -workspace BitChord.xcworkspace -scheme BitChord -testPlan BitChordE2E \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath .derived-demo -clonedSourcePackagesDirPath .spm \
+            -jobs "$(sysctl -n hw.ncpu)" ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            -skipPackagePluginValidation -skipMacroValidation \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            | tee build-demo.log | tail -60
+
+      - name: Create and boot the simulator
+        run: |
+          VERSION=$(xcrun --sdk iphonesimulator --show-sdk-version)
+          RUNTIME="com.apple.CoreSimulator.SimRuntime.iOS-${VERSION//./-}"
+          UDID=$(xcrun simctl create "Arise Demo" com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$RUNTIME")
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl ui "$UDID" appearance dark
+          xcrun simctl status_bar "$UDID" override --time "9:41" \
+            --dataNetwork wifi --wifiMode active --wifiBars 3 \
+            --cellularMode active --cellularBars 4 \
+            --batteryState charged --batteryLevel 100
+
+      - name: Record the walkthrough
+        run: |
+          set -o pipefail
+          mkdir -p demo shots
+          XCTESTRUN=$(find .derived-demo/Build/Products -maxdepth 1 -name 'BitChord_BitChord_*.xctestrun' | head -1)
+          echo "xctestrun: $XCTESTRUN"
+
+          # Stills every five seconds: a fallback and a quick preview if the video is long.
+          ( for i in $(seq -w 1 60); do
+              xcrun simctl io "$SIM_UDID" screenshot "shots/$i.png" >/dev/null 2>&1 || true
+              sleep 5
+            done ) &
+          SHOTS_PID=$!
+
+          xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force "$GITHUB_WORKSPACE/demo/arise-demo.mp4" &
+          REC_PID=$!
+          sleep 3
+
+          xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
+            -destination "id=$SIM_UDID" \
+            -resultBundlePath "$RUNNER_TEMP/Demo.xcresult" \
+            -test-timeouts-enabled YES \
+            -default-test-execution-time-allowance 300 \
+            -maximum-test-execution-time-allowance 600 \
+            -only-testing:BitChordUITests/DemoRecordingUITests/testAiMixDemo \
+            | tee demo-test.log | tail -40 || true
+
+          sleep 1
+          kill -INT $REC_PID 2>/dev/null || true
+          wait $REC_PID 2>/dev/null || true
+          kill $SHOTS_PID 2>/dev/null || true
+          wait $SHOTS_PID 2>/dev/null || true
+
+          ls -lh demo shots | head -20
+
+      - name: Probe the video
+        if: always()
+        run: |
+          ls -lh demo || true
+          if [ -f demo/arise-demo.mp4 ]; then
+            mdls -name kMDItemFSSize -name kMDItemDurationSeconds \
+              -name kMDItemPixelWidth -name kMDItemPixelHeight demo/arise-demo.mp4 || true
+          fi
+
+      - name: Upload demo video
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arise-demo-video
+          path: demo/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload stills
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arise-demo-stills
+          path: shots/
+          if-no-files-found: ignore
+          retention-days: 30
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arise-demo-logs
+          path: |
+            build-demo.log
+            demo-test.log
+          if-no-files-found: ignore
+          retention-days: 30
